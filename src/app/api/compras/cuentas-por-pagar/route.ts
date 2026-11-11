@@ -30,6 +30,7 @@ interface CompraRow {
   proveedor_nombre: string | null;
   fecha: string;
   total: string | number | null;
+  nro_timbrado?: string | null;
 }
 
 interface PagoRow {
@@ -54,7 +55,7 @@ export async function GET(request: NextRequest) {
     for (let offset = 0; offset < MAX_ROWS; offset += CHUNK) {
       const r = await supabase
         .from("compras")
-        .select("numero_control, proveedor_id, proveedor_nombre, fecha, total, estado")
+        .select("numero_control, proveedor_id, proveedor_nombre, fecha, total, estado, nro_timbrado")
         .eq("empresa_id", empresaId)
         .neq("estado", "anulada")
         .not("numero_control", "is", null)
@@ -88,6 +89,7 @@ export async function GET(request: NextRequest) {
       numero_control: string;
       proveedor_id: string | null;
       proveedor_nombre: string | null;
+      nro_timbrado: string | null;
       fecha: string;
       total_documento: number;
       items_count: number;
@@ -102,11 +104,13 @@ export async function GET(request: NextRequest) {
         existing.items_count += 1;
         // Conservar la fecha más antigua del documento (suele coincidir entre líneas).
         if (c.fecha < existing.fecha) existing.fecha = c.fecha;
+        if (!existing.nro_timbrado && c.nro_timbrado) existing.nro_timbrado = c.nro_timbrado;
       } else {
         docsMap.set(nc, {
           numero_control: nc,
           proveedor_id: c.proveedor_id,
           proveedor_nombre: c.proveedor_nombre,
+          nro_timbrado: c.nro_timbrado ?? null,
           fecha: c.fecha,
           total_documento: Number(c.total ?? 0),
           items_count: 1,

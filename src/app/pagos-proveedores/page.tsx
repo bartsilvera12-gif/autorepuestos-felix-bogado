@@ -12,6 +12,7 @@ type CxPItem = {
   numero_control: string;
   proveedor_id: string | null;
   proveedor_nombre: string | null;
+  nro_timbrado?: string | null;
   fecha: string;
   total_documento: number;
   total_pagado: number;
@@ -167,7 +168,7 @@ export default function PagosProveedoresPage() {
   const filtrados = useMemo(() => {
     const q = filtroProveedor.trim().toLowerCase();
     if (!q) return items;
-    return items.filter((i) => (i.proveedor_nombre ?? "").toLowerCase().includes(q) || i.numero_control.toLowerCase().includes(q));
+    return items.filter((i) => (i.proveedor_nombre ?? "").toLowerCase().includes(q) || i.numero_control.toLowerCase().includes(q) || (i.nro_timbrado ?? "").toLowerCase().includes(q));
   }, [items, filtroProveedor]);
 
   useEffect(() => { setPaginaActual(0); }, [tab, filtroProveedor, pageSize]);
@@ -256,7 +257,7 @@ export default function PagosProveedoresPage() {
           type="text"
           value={filtroProveedor}
           onChange={(e) => setFiltroProveedor(e.target.value)}
-          placeholder="Buscar por proveedor o N° de control…"
+          placeholder="Buscar por proveedor, N° de control o timbrado…"
           className="flex-1 min-w-[14rem] max-w-md rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#4FAEB2]/30"
         />
       </div>
@@ -268,6 +269,7 @@ export default function PagosProveedoresPage() {
               <tr>
                 <th className="px-4 py-3 text-left">N° Control</th>
                 <th className="px-4 py-3 text-left">Proveedor</th>
+                <th className="px-4 py-3 text-left">Timbrado</th>
                 <th className="px-4 py-3 text-right">Fecha</th>
                 <th className="px-4 py-3 text-right">Total doc.</th>
                 <th className="px-4 py-3 text-right">Pagado</th>
@@ -280,7 +282,7 @@ export default function PagosProveedoresPage() {
             <tbody className="divide-y divide-slate-100">
               {cargando && (
                 <tr>
-                  <td colSpan={9} className="py-12 text-center text-sm text-slate-400">
+                  <td colSpan={10} className="py-12 text-center text-sm text-slate-400">
                     <div className="inline-flex items-center gap-2">
                       <svg className="h-4 w-4 animate-spin text-[#4FAEB2]" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
                         <circle cx="12" cy="12" r="10" stroke="currentColor" strokeOpacity="0.25" strokeWidth="3" />
@@ -292,10 +294,10 @@ export default function PagosProveedoresPage() {
                 </tr>
               )}
               {!cargando && error && (
-                <tr><td colSpan={9} className="py-12 text-center text-sm text-red-600">{error}</td></tr>
+                <tr><td colSpan={10} className="py-12 text-center text-sm text-red-600">{error}</td></tr>
               )}
               {!cargando && !error && visibles.length === 0 && (
-                <tr><td colSpan={9} className="py-12 text-center text-sm text-slate-400">
+                <tr><td colSpan={10} className="py-12 text-center text-sm text-slate-400">
                   {tab === "pendientes" ? "No hay cuentas pendientes 👌" : "Sin documentos de compra."}
                 </td></tr>
               )}
@@ -308,6 +310,7 @@ export default function PagosProveedoresPage() {
                     <span className="ml-2 text-[10px] text-slate-400">({d.items_count} items)</span>
                   </td>
                   <td className="px-4 py-3 text-slate-800">{d.proveedor_nombre ?? "—"}</td>
+                  <td className="px-4 py-3 font-mono text-xs text-slate-700">{d.nro_timbrado || "—"}</td>
                   <td className="px-4 py-3 text-right text-slate-500">{fmtFecha(d.fecha)}</td>
                   <td className="px-4 py-3 text-right tabular-nums">{fmtGs(d.total_documento)}</td>
                   <td className="px-4 py-3 text-right tabular-nums text-emerald-700">{fmtGs(d.total_pagado)}</td>
@@ -387,6 +390,7 @@ export default function PagosProveedoresPage() {
               <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
                 <div><b>{modalDoc.proveedor_nombre ?? "—"}</b></div>
                 <div className="font-mono">N° {modalDoc.numero_control}</div>
+                <div className="font-mono">Timbrado: {modalDoc.nro_timbrado || "—"}</div>
                 <div className="mt-1">
                   Total <b>{fmtGs(modalDoc.total_documento)}</b> · Pagado {fmtGs(modalDoc.total_pagado)} ·
                   <span className="text-rose-600 font-semibold"> Saldo {fmtGs(modalDoc.saldo_pendiente)}</span>
