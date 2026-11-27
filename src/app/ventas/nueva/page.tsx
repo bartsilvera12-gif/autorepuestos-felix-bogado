@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import MontoInput from "@/components/ui/MontoInput";
+import { apiCreateCliente } from "@/lib/api/client";
 import ProductPickerModal, { type ProductoPickerItem, type AgregarVentaPayload } from "@/components/inventario/ProductPickerModal";
 import { saveVenta, type FaltanteStock } from "@/lib/ventas/storage";
 import { getProductos } from "@/lib/inventario/storage";
@@ -142,6 +143,15 @@ export default function NuevaVentaPage() {
   const [clienteQuery, setClienteQuery] = useState("");
   const [clienteOpen, setClienteOpen] = useState(false);
   const clienteContainerRef = useRef<HTMLDivElement>(null);
+  // Alta rápida de cliente (modal) sin salir de la venta.
+  const [modalCliente, setModalCliente] = useState(false);
+  const [guardandoCliente, setGuardandoCliente] = useState(false);
+  const [errorCliente, setErrorCliente] = useState<string | null>(null);
+  const [formCliente, setFormCliente] = useState({
+    tipo_cliente: "empresa" as "empresa" | "persona",
+    empresa: "", nombre_contacto: "", ruc: "", documento: "",
+    telefono: "", email: "", direccion: "", ciudad: "",
+  });
   // Nota de remisión: activada si el cliente la usa; toggle manual solo con cliente.
   const [generaNotaRemision, setGeneraNotaRemision] = useState(false);
 
@@ -422,6 +432,61 @@ export default function NuevaVentaPage() {
 
   // Cliente (opcional) — selección + filtrado del buscador.
   const clienteSel = clientes.find((c) => c.id === clienteId) ?? null;
+
+  function abrirModalCliente() {
+    const q = clienteQuery.trim();
+    setFormCliente({
+      tipo_cliente: "empresa", empresa: "", nombre_contacto: "",
+      ruc: /^[\d.\-\s]+$/.test(q) ? q : "", documento: "",
+      telefono: "", email: "", direccion: "", ciudad: "",
+    });
+    setErrorCliente(null);
+    setClienteOpen(false);
+    setModalCliente(true);
+  }
+
+  async function guardarClienteRapido() {
+    setErrorCliente(null);
+    const f = formCliente;
+    const esEmpresa = f.tipo_cliente === "empresa";
+    if (!f.nombre_contacto.trim()) return setErrorCliente("El nombre de contacto es obligatorio.");
+    if (esEmpresa && !f.empresa.trim()) return setErrorCliente("La razón social es obligatoria para empresas.");
+    const normRuc = (v: string | null | undefined) => (v ?? "").replace(/[\s.]/g, "").toLowerCase();
+    const rucNuevo = normRuc(f.ruc);
+    if (rucNuevo) {
+      const dup = clientes.find((c) => normRuc(c.ruc) === rucNuevo);
+      if (dup) return setErrorCliente(`Ya existe un cliente con ese RUC: ${dup.label}. Seleccionalo desde el buscador.`);
+    }
+    setGuardandoCliente(true);
+    const res = await apiCreateCliente({
+      tipo_cliente: f.tipo_cliente,
+      empresa: esEmpresa ? f.empresa.trim().toUpperCase() : undefined,
+      nombre_contacto: f.nombre_contacto.trim().toUpperCase(),
+      ruc: f.ruc.trim() || undefined,
+      documento: f.documento.trim() || undefined,
+      telefono: f.telefono.trim() || undefined,
+      email: f.email.trim().toLowerCase() || undefined,
+      direccion: f.direccion.trim() || undefined,
+      ciudad: f.ciudad.trim().toUpperCase() || undefined,
+      pais: "PARAGUAY",
+      condicion_pago: "CONTADO",
+      moneda_preferida: "GS",
+      estado: "activo",
+    });
+    setGuardandoCliente(false);
+    if (res.ok !== true) return setErrorCliente(res.error || "No se pudo guardar el cliente.");
+    const nuevo: ClienteLite = {
+      id: String(res.data.id),
+      label: (esEmpresa ? f.empresa : f.nombre_contacto).trim().toUpperCase(),
+      ruc: f.ruc.trim() || null,
+      usa_nota_remision: false,
+    };
+    setClientes((prev) => [nuevo, ...prev]);
+    setClienteId(nuevo.id);
+    setClienteQuery("");
+    setGeneraNotaRemision(false);
+    setModalCliente(false);
+  }
   const clientesFiltrados = (clienteQuery.trim() === ""
     ? clientes
     : clientes.filter((c) => {
@@ -747,9 +812,104 @@ export default function NuevaVentaPage() {
                   )}
                 </div>
               )}
+              {!clienteSel && (
+                <button
+                  type="button"
+                  onClick={abrirModalCliente}
+                  className="mt-1 text-xs font-medium text-sky-600 hover:underline"
+                >
+                  ¿No encontrás al cliente? Crear nuevo
+                </button>
+              )}
               <p className="mt-1 text-[11px] text-gray-400">
                 Si no seleccionás cliente, la venta se registra sin cliente.
               </p>
+              {modalCliente && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+                  <div className="w-full max-w-lg max-h-[90vh] overflow-auto rounded-xl bg-white p-5 shadow-xl space-y-3">
+                    <h3 className="text-lg font-semibold text-gray-800">Nuevo cliente</h3>
+                    <div className="flex rounded-lg border border-slate-200 overflow-hidden w-fit">
+                      {(["empresa", "persona"] as const).map((t) => (
+                        <button
+                          key={t}
+                          type="button"
+                          onClick={() => setFormCliente((p) => ({ ...p, tipo_cliente: t }))}
+                          className={`px-4 py-2 text-sm font-medium ${formCliente.tipo_cliente === t ? "bg-[#0EA5E9] text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}
+                        >
+                          {t === "empresa" ? "Empresa" : "Persona"}
+                        </button>
+                      ))}
+                    </div>
+                    {formCliente.tipo_cliente === "empresa" && (
+                      <div>
+                        <label className={labelClass}>Razón social *</label>
+                        <input type="text" value={formCliente.empresa} placeholder="Nombre de la empresa"
+                          onChange={(e) => setFormCliente((p) => ({ ...p, empresa: e.target.value.toUpperCase() }))}
+                          className={`${inputClass} uppercase`} />
+                      </div>
+                    )}
+                    <div>
+                      <label className={labelClass}>{formCliente.tipo_cliente === "empresa" ? "Persona de contacto *" : "Nombre completo *"}</label>
+                      <input type="text" value={formCliente.nombre_contacto} placeholder="Nombre y apellido"
+                        onChange={(e) => setFormCliente((p) => ({ ...p, nombre_contacto: e.target.value.toUpperCase() }))}
+                        className={`${inputClass} uppercase`} />
+                    </div>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div>
+                        <label className={labelClass}>RUC</label>
+                        <input type="text" value={formCliente.ruc} placeholder="00000000-0"
+                          onChange={(e) => setFormCliente((p) => ({ ...p, ruc: e.target.value }))}
+                          className={inputClass} />
+                      </div>
+                      {formCliente.tipo_cliente === "persona" && (
+                        <div>
+                          <label className={labelClass}>CI / Documento</label>
+                          <input type="text" value={formCliente.documento} placeholder="CI sin puntos"
+                            onChange={(e) => setFormCliente((p) => ({ ...p, documento: e.target.value }))}
+                            className={inputClass} />
+                        </div>
+                      )}
+                      <div>
+                        <label className={labelClass}>Teléfono</label>
+                        <input type="text" value={formCliente.telefono} placeholder="0981-000000"
+                          onChange={(e) => setFormCliente((p) => ({ ...p, telefono: e.target.value }))}
+                          className={inputClass} />
+                      </div>
+                      <div>
+                        <label className={labelClass}>Email</label>
+                        <input type="email" value={formCliente.email} placeholder="contacto@empresa.com"
+                          onChange={(e) => setFormCliente((p) => ({ ...p, email: e.target.value }))}
+                          className={inputClass} />
+                      </div>
+                      <div>
+                        <label className={labelClass}>Ciudad</label>
+                        <input type="text" value={formCliente.ciudad} placeholder="ASUNCIÓN"
+                          onChange={(e) => setFormCliente((p) => ({ ...p, ciudad: e.target.value.toUpperCase() }))}
+                          className={`${inputClass} uppercase`} />
+                      </div>
+                    </div>
+                    <div>
+                      <label className={labelClass}>Dirección</label>
+                      <input type="text" value={formCliente.direccion} placeholder="Av. / Calle y número"
+                        onChange={(e) => setFormCliente((p) => ({ ...p, direccion: e.target.value }))}
+                        className={inputClass} />
+                    </div>
+                    {errorCliente && (
+                      <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{errorCliente}</p>
+                    )}
+                    <div className="flex gap-3 pt-1">
+                      <button type="button" onClick={guardarClienteRapido} disabled={guardandoCliente}
+                        className="bg-[#0EA5E9] hover:bg-[#0284C7] text-white px-5 py-2 rounded-lg text-sm font-medium disabled:opacity-50">
+                        {guardandoCliente ? "Guardando…" : "Guardar cliente"}
+                      </button>
+                      <button type="button" onClick={() => setModalCliente(false)}
+                        className="border border-slate-200 px-5 py-2 rounded-lg text-sm hover:bg-slate-50">
+                        Cancelar
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Nota de remisión: solo con cliente. Si el cliente la usa, viene activada. */}
               {clienteSel && (
