@@ -517,6 +517,45 @@ function NuevoClienteForm() {
                 )}
               </div>
             </div>
+
+            {form.tipo_cliente === "persona" && (
+              <div className="rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3">
+                <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.ruc.trim().length > 0}
+                    onChange={(e) => {
+                      if (!e.target.checked) {
+                        setForm((prev) => ({ ...prev, ruc: "" }));
+                      } else {
+                        setForm((prev) => ({ ...prev, ruc: prev.ruc || " " }));
+                      }
+                    }}
+                    className="rounded border-slate-300"
+                  />
+                  <span className="font-medium">¿Tiene RUC activo? (persona contribuyente)</span>
+                </label>
+                {form.ruc.trim().length > 0 || /\s/.test(form.ruc) ? (
+                  <div className="mt-3">
+                    <label className={labelClass}>RUC</label>
+                    <input
+                      type="text"
+                      name="ruc"
+                      value={form.ruc.trim()}
+                      onChange={handleChange}
+                      placeholder="0000000-0"
+                      className={inputClass}
+                      autoFocus
+                    />
+                    <p className="text-xs text-slate-500 mt-1.5">
+                      Si el cliente es contribuyente paraguayo (profesional independiente, monotributista, etc.),
+                      el RUC se usa para emitir la factura electrónica como contribuyente
+                      (<span className="font-mono">iNatRec=1</span>). Si está vacío, va como consumidor final con CI.
+                    </p>
+                  </div>
+                ) : null}
+              </div>
+            )}
           </section>
 
           {/* ── Contacto ─────────────────────────────────────────────────── */}
