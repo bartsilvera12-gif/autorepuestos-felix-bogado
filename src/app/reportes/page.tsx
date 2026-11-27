@@ -90,6 +90,15 @@ export default function ReportesPage() {
         </li>
         <li>
           <ReportCard
+            title="Pagos a proveedores"
+            subtitle="Pagos realizados · exportable"
+            icon={HandCoins}
+            description="Pagos hechos a proveedores con factura, importe y método, filtrables por proveedor y fechas. Total y descarga en Excel."
+            href="/reportes/pagos-proveedores"
+          />
+        </li>
+        <li>
+          <ReportCard
             title="Kardex de producto"
             subtitle="Historial de movimientos"
             icon={BookOpen}
