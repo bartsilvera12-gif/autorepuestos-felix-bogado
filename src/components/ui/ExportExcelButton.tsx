@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { fetchWithSupabaseSession } from "@/lib/api/fetch-with-supabase-session";
 
 interface Props {
   url: string;
@@ -19,7 +20,7 @@ export default function ExportExcelButton({ url, label = "Exportar Excel", class
     if (busy) return;
     setBusy(true);
     try {
-      const res = await fetch(url, { credentials: "include" });
+      const res = await fetchWithSupabaseSession(url, { credentials: "include" });
       if (!res.ok) {
         alert(`No se pudo exportar (${res.status}).`);
         return;
