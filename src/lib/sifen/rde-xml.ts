@@ -339,7 +339,15 @@ export function buildOfficialRdeFacturaElectronicaXml(
   }
 
   const { cuerpo: rucEmCuerpo, dDV: dDVEmi } = splitRucParaXml(emisor.ruc);
+  /** CDC exige exactamente 8 chars (padded con leading zero si el RUC es más corto). */
   const dRucEmCdc = padDigits(rucEmCuerpo, 8);
+  /**
+   * XML `dRucEm` (nodo gEmis) usa el tipo XSD `tRuc` definido en `DE_Types_v150.xsd` con pattern
+   * `[1-9][0-9]{0,7}` — longitud 1-8 y SIN ceros a la izquierda. Si se envía padded (p. ej.
+   * `01449291` para un RUC de 7 dígitos), SET producción rechaza con código 0363 (mensaje
+   * engañoso "Lotes con tipos distintos de DE emisor [RUC]"). El CDC sigue padded.
+   */
+  const dRucEmXml = rucEmCuerpo;
   const dNumTim = normalizarNumeroTimbrado(emisor.timbrado_numero);
   const dEst = normalizarCodigoTres(emisor.establecimiento);
   const dPunExp = normalizarCodigoTres(emisor.punto_expedicion);
@@ -400,8 +408,8 @@ export function buildOfficialRdeFacturaElectronicaXml(
 
   const gEmisParts: string[] = [
     "<gEmis>",
-    /** Mismo relleno 8 dígitos que en el CDC; si no, SET TEST rechaza 1000. */
-    textEl("dRucEm", dRucEmCdc),
+    /** Sin leading zeros (schema tRuc en DE_Types_v150.xsd). El CDC sí va padded a 8 chars. */
+    textEl("dRucEm", dRucEmXml),
     textEl("dDVEmi", dDVEmi),
     textEl("iTipCont", iTipContEmi),
     textEl("dNomEmi", dNomEmi),

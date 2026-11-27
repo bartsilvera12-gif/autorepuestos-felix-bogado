@@ -176,7 +176,14 @@ export function buildOfficialRdeNotaCreditoElectronicaXml(
   }
 
   const { cuerpo: rucEmCuerpo, dDV: dDVEmi } = splitRucParaXml(emisor.ruc);
+  /** CDC exige exactamente 8 chars (padded con leading zero si el RUC es más corto). */
   const dRucEmCdc = padDigits(rucEmCuerpo, 8);
+  /**
+   * XML `dRucEm` (nodo gEmis) usa el tipo XSD `tRuc` en `DE_Types_v150.xsd` con pattern
+   * `[1-9][0-9]{0,7}` — SIN leading zeros. Padear a 8 acá produce rechazos de SET producción
+   * (0363) para emisores con RUC < 8 dígitos. CDC sigue padded; XML va sin padding.
+   */
+  const dRucEmXml = rucEmCuerpo;
   const dNumTim = normalizarNumeroTimbrado(emisor.timbrado_numero);
   const dEst = normalizarCodigoTres(emisor.establecimiento);
   const dPunExp = normalizarCodigoTres(emisor.punto_expedicion);
@@ -223,7 +230,8 @@ export function buildOfficialRdeNotaCreditoElectronicaXml(
 
   const gEmisParts: string[] = [
     "<gEmis>",
-    textEl("dRucEm", dRucEmCdc),
+    /** Sin leading zeros (schema tRuc). El CDC sí va padded a 8 chars; este nodo no. */
+    textEl("dRucEm", dRucEmXml),
     textEl("dDVEmi", dDVEmi),
     textEl("iTipCont", iTipContEmi),
     textEl("dNomEmi", dNomEmi),
