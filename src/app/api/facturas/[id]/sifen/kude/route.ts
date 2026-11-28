@@ -4,6 +4,7 @@ import { errorResponse } from "@/lib/api/response";
 import { API_ERRORS } from "@/lib/api/errors";
 import { downloadSifenObject } from "@/lib/sifen/sifen-storage";
 import { buildKudePdfBuffer, type KudeBranding } from "@/lib/sifen/kude-pdf";
+import { buildKudePdf58mmBuffer } from "@/lib/sifen/kude-pdf-58mm";
 import {
   kudeFallbackQrUrl,
   parseKudeFromSignedRdeXml,
@@ -117,6 +118,7 @@ export async function GET(
     }
 
     const download = request.nextUrl.searchParams.get("download") === "1";
+    const formato58 = request.nextUrl.searchParams.get("formato") === "58mm";
     const fid = facturaId.trim();
 
     const { data: fac, error: errFac } = await supabase
@@ -214,13 +216,11 @@ export async function GET(
     const numeroFactura = fac.numero_factura == null ? "" : String(fac.numero_factura);
     let pdf: Buffer;
     try {
-      pdf = await buildKudePdfBuffer({
-        parsed,
-        numeroFactura,
-        dProtAut,
-        qrUrl,
-        branding,
-      });
+      const pdfInput = { parsed, numeroFactura, dProtAut, qrUrl, branding };
+      pdf =
+        formato58
+          ? await buildKudePdf58mmBuffer(pdfInput)
+          : await buildKudePdfBuffer(pdfInput);
     } catch (e) {
       const m = e instanceof Error ? e.message : "Error al generar PDF";
       return NextResponse.json(errorResponse(m), { status: 500 });

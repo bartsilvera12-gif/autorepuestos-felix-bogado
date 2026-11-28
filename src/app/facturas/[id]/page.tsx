@@ -188,6 +188,16 @@ function FacturaDetalleInner() {
               Imprimir KuDE
             </a>
           )}
+          {String(resumen?.factura_electronica?.estado_sifen ?? "") === "aprobado" && (
+            <a
+              href={`/api/facturas/${id}/sifen/kude?formato=58mm`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-xs font-semibold px-3 py-2 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700"
+            >
+              Imprimir KuDE 58 mm
+            </a>
+          )}
           <Link
             href="/ventas"
             className="text-xs font-semibold px-3 py-2 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50"
