@@ -642,6 +642,25 @@ export default function NuevaVentaPage() {
     setItems((prev) => prev.filter((_, i) => i !== index));
   }
 
+  /** Cambia el importe (Total) de una línea solo para esta venta: recalcula
+   *  precio unitario, subtotal e IVA. No toca el precio del inventario. */
+  function handleCambiarTotalLinea(index: number, valor: string) {
+    const nuevoTotal = Math.round(parseFloat(valor.replace(/\./g, "").replace(",", ".")) || 0);
+    setItems((prev) =>
+      prev.map((it, i) => {
+        if (i !== index) return it;
+        const total = Math.max(0, nuevoTotal);
+        return {
+          ...it,
+          precio_venta: it.cantidad > 0 ? total / it.cantidad : it.precio_venta,
+          subtotal: total,
+          monto_iva: calcIva(it.tipo_iva, total),
+          total_linea: total,
+        };
+      })
+    );
+  }
+
   /** Envía la venta. Con `permitirSinStock=true` autoriza vender aunque falte stock. */
   async function enviarVenta(permitirSinStock: boolean) {
     // Guard duro contra doble submit: si ya hay una confirmación en vuelo, cortar
@@ -1075,7 +1094,21 @@ export default function NuevaVentaPage() {
                           {item.monto_iva > 0 ? formatGs(item.monto_iva) : "—"}
                         </td>
                         <td className="py-3 pr-3 text-right tabular-nums font-semibold text-gray-800">
-                          {formatGs(item.total_linea)}
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            aria-label={`Total de ${item.producto_nombre}`}
+                            title="Podés modificar el importe de este producto"
+                            key={`${idx}-${item.total_linea}`}
+                            defaultValue={Math.round(item.total_linea)}
+                            onBlur={(e) => {
+                              if (Math.round(parseFloat(e.target.value.replace(/\./g, "").replace(",", ".")) || 0) !== Math.round(item.total_linea)) {
+                                handleCambiarTotalLinea(idx, e.target.value);
+                              }
+                            }}
+                            onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+                            className="w-28 rounded border border-slate-300 px-2 py-1 text-right tabular-nums font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          />
                         </td>
                         <td className="py-3 text-center">
                           <button
