@@ -160,6 +160,12 @@ export default function NuevaVentaPage() {
   // el total de la venta refleja exactamente el descuento aplicado y los
   // reportes / kardex quedan consistentes (no requiere columnas nuevas).
   const [descuentoPct, setDescuentoPct] = useState(0);
+  // Total final editable (ajuste manual del importe a cobrar). Vacío = sin ajuste.
+  const [totalFinalStr, setTotalFinalStr] = useState("");
+  // Si cambia el carrito o el descuento, el ajuste manual anterior ya no aplica.
+  useEffect(() => {
+    setTotalFinalStr("");
+  }, [items, descuentoPct]);
 
   // ── Cobro (solo CONTADO, no se persiste — solo ayuda al cajero) ───────────
   const [montoRecibido, setMontoRecibido] = useState("");
@@ -422,7 +428,12 @@ export default function NuevaVentaPage() {
   // Descuento porcentual sobre el total de la venta.
   const descuentoPctClamped = Math.max(0, Math.min(100, Number(descuentoPct) || 0));
   const descuentoMonto = Math.round(totalSinDescuento * (descuentoPctClamped / 100));
-  const totalGeneral   = Math.max(0, totalSinDescuento - descuentoMonto);
+  const totalConDescuento = Math.max(0, totalSinDescuento - descuentoMonto);
+  // "Total final": ajuste manual (hacia arriba o abajo) para redondear el monto a cobrar.
+  const totalFinalNum = Math.round(parseFloat(totalFinalStr.replace(/\./g, "").replace(",", ".")) || 0);
+  const ajusteManualActivo = totalFinalNum > 0 && totalSinDescuento > 0 && totalFinalNum !== totalConDescuento;
+  const totalGeneral   = ajusteManualActivo ? totalFinalNum : totalConDescuento;
+  const ajusteManualDif = totalGeneral - totalConDescuento;
   const factorDescuento = totalSinDescuento > 0 ? totalGeneral / totalSinDescuento : 1;
   // Condición de venta: si es Crédito, exigir plazo de al menos 1 día.
   const plazoDiasNum = parseInt(plazoDias) || 0;
@@ -644,7 +655,7 @@ export default function NuevaVentaPage() {
       // precio_venta, subtotal y total_linea) para que el total de la venta
       // en la BD refleje exactamente el descuento aplicado sin necesidad de
       // columnas nuevas. Los reportes y kardex quedan consistentes.
-      const itemsAEnviar = descuentoPctClamped > 0 && factorDescuento < 1
+      let itemsAEnviar = (descuentoPctClamped > 0 || ajusteManualActivo) && factorDescuento !== 1
         ? items.map((it) => {
             const precioAjustado = Math.round((it.precio_venta || 0) * factorDescuento);
             const subtotalAj = Math.round(precioAjustado * it.cantidad);
@@ -658,6 +669,33 @@ export default function NuevaVentaPage() {
             };
           })
         : items;
+      // Con ajuste manual el total debe coincidir EXACTO con el "Total final":
+      // el residuo de redondeo se absorbe en una línea (el precio unitario se
+      // recalcula y IVA/subtotal de esa línea se rehacen), así caja, ticket y
+      // factura electrónica muestran el mismo importe.
+      if (ajusteManualActivo) {
+        const suma = itemsAEnviar.reduce((s, i) => s + i.total_linea, 0);
+        const residuo = totalGeneral - suma;
+        if (residuo !== 0 && itemsAEnviar.length > 0) {
+          let idx = itemsAEnviar.findIndex(
+            (i) => Number.isInteger(i.cantidad) && i.cantidad > 0 && Number.isInteger(residuo / i.cantidad)
+          );
+          if (idx < 0) {
+            idx = itemsAEnviar.reduce((best, it, k) => (it.total_linea > itemsAEnviar[best].total_linea ? k : best), 0);
+          }
+          itemsAEnviar = itemsAEnviar.map((it, k) => {
+            if (k !== idx) return it;
+            const subtotalAj = it.total_linea + residuo;
+            return {
+              ...it,
+              precio_venta: it.cantidad > 0 ? subtotalAj / it.cantidad : it.precio_venta,
+              subtotal: subtotalAj,
+              monto_iva: calcIva(it.tipo_iva, subtotalAj),
+              total_linea: subtotalAj,
+            };
+          });
+        }
+      }
       const subtotalEnviar = itemsAEnviar.reduce((s, i) => s + i.subtotal, 0);
       const ivaEnviar      = itemsAEnviar.reduce((s, i) => s + i.monto_iva, 0);
       const totalEnviar    = itemsAEnviar.reduce((s, i) => s + i.total_linea, 0);
@@ -684,7 +722,13 @@ export default function NuevaVentaPage() {
           titular: metodoPago === "transferencia" ? pagoTitular.trim() || null : null,
           observacion: pagoObservacion.trim() || null,
         },
-        { permitirSinStock, pedidoId }
+        {
+          permitirSinStock,
+          pedidoId,
+          ajusteTotal: ajusteManualActivo
+            ? { total_original: totalConDescuento, total_final: totalGeneral }
+            : null,
+        }
       );
 
       if (!resultado.success) {
@@ -1110,6 +1154,40 @@ export default function NuevaVentaPage() {
                           <span>Descuento aplicado ({descuentoPctClamped}%)</span>
                           <span className="tabular-nums font-medium">− {formatGs(descuentoMonto)}</span>
                         </div>
+                      )}
+                    </div>
+
+                    {/* Total final editable (redondeo del monto a cobrar) */}
+                    <div className="pt-2 border-t border-gray-200 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <label htmlFor="total-final" className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                          Total final
+                        </label>
+                        <input
+                          id="total-final"
+                          type="number"
+                          min={0}
+                          step={1}
+                          value={totalFinalStr}
+                          onChange={(e) => setTotalFinalStr(e.target.value)}
+                          placeholder={String(totalConDescuento)}
+                          disabled={totalSinDescuento <= 0}
+                          className="w-32 rounded-md border border-slate-200 px-2 py-1 text-sm text-right tabular-nums focus:ring-2 focus:ring-[#0EA5E9] focus:outline-none"
+                        />
+                      </div>
+                      {ajusteManualActivo && (
+                        <>
+                          <div className="flex justify-between text-sm text-gray-600">
+                            <span>Importe original</span>
+                            <span className="tabular-nums font-medium">{formatGs(totalConDescuento)}</span>
+                          </div>
+                          <div className="flex justify-between text-sm text-amber-700">
+                            <span>Diferencia aplicada</span>
+                            <span className="tabular-nums font-medium">
+                              {ajusteManualDif > 0 ? "+ " : "− "}{formatGs(Math.abs(ajusteManualDif))}
+                            </span>
+                          </div>
+                        </>
                       )}
                     </div>
 

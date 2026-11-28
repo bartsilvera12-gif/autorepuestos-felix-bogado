@@ -151,10 +151,22 @@ export async function POST(request: NextRequest) {
       clienteRaw === null || clienteRaw === undefined || clienteRaw === ""
         ? null
         : String(clienteRaw);
-    const observaciones =
+    let observaciones =
       o.observaciones === null || o.observaciones === undefined
         ? null
         : String(o.observaciones).slice(0, 4000);
+    // Ajuste manual del total ("Total final"): se deja constancia con el usuario responsable.
+    const ajusteRaw = (o.ajuste_total ?? null) as Record<string, unknown> | null;
+    if (ajusteRaw && typeof ajusteRaw === "object") {
+      const orig = Number(ajusteRaw.total_original);
+      const fin = Number(ajusteRaw.total_final);
+      if (Number.isFinite(orig) && Number.isFinite(fin) && orig !== fin) {
+        const dif = fin - orig;
+        const quien = auth.user.email || auth.user.id;
+        const nota = `Ajuste de total: original Gs. ${Math.round(orig)} → final Gs. ${Math.round(fin)} (diferencia ${dif > 0 ? "+" : "−"}${Math.abs(Math.round(dif))}). Usuario: ${quien}`;
+        observaciones = (observaciones ? `${observaciones} | ${nota}` : nota).slice(0, 4000);
+      }
+    }
     const permitirSinStock = o.permitir_sin_stock === true;
     // Pedido (proyecto) que se está facturando desde Caja. Opcional.
     const pedidoId = typeof o.pedido_id === "string" && o.pedido_id.trim() ? o.pedido_id.trim() : null;
