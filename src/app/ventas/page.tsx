@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import EdgeScrollArea from "@/components/ui/EdgeScrollArea";
 import { FancySelect } from "@/components/ui/FancySelect";
 import MobileFab from "@/components/ui/MobileFab";
@@ -200,6 +200,19 @@ export default function VentasPage() {
       setFacturarLoading(false);
     }
   }
+
+  // Llegada desde el ticket de la venta (?facturar=<id>): abre directo el flujo de factura electrónica.
+  const facturarAutoRef = useRef(false);
+  useEffect(() => {
+    if (facturarAutoRef.current || cargandoLista || todas.length === 0) return;
+    const id = new URLSearchParams(window.location.search).get("facturar");
+    if (!id) return;
+    const v = todas.find((x) => x.id === id);
+    if (!v) return;
+    facturarAutoRef.current = true;
+    void irAFactura(v);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [todas, cargandoLista]);
 
   async function confirmarAnulacion() {
     if (!anularTarget) return;

@@ -554,6 +554,7 @@ export async function GET(request: NextRequest, ctxParams: { params: Promise<{ i
   ${seccionesHtml}
   <div class="actions">
     <button type="button" onclick="window.print()">Imprimir</button>
+    <a href="/ventas?facturar=${encodeURIComponent(venta.id)}" target="_top" style="margin-left:12px;padding:8px 16px;border:1px solid #0a7;border-radius:6px;background:#0a7;color:#fff;text-decoration:none">Factura electrónica</a>
     <a href="?${modeComandas ? "mode=comandas&" : ""}w=${widthMm === 80 ? 58 : 80}">Cambiar a ${widthMm === 80 ? 58 : 80}mm</a>
   </div>
   <script>
