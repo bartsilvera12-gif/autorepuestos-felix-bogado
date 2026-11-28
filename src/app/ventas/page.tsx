@@ -6,6 +6,7 @@ import EdgeScrollArea from "@/components/ui/EdgeScrollArea";
 import { FancySelect } from "@/components/ui/FancySelect";
 import MobileFab from "@/components/ui/MobileFab";
 import { getVentas } from "@/lib/ventas/storage";
+import { fetchWithSupabaseSession } from "@/lib/api/fetch-with-supabase-session";
 import PedidosPendientesCaja from "./PedidosPendientesCaja";
 import CajaControlPanel from "@/components/caja/CajaControlPanel";
 import { esMismoDiaAsuncion } from "@/lib/fecha/asuncion";
@@ -160,6 +161,45 @@ export default function VentasPage() {
   const [anularMotivo, setAnularMotivo] = useState("");
   const [anularLoading, setAnularLoading] = useState(false);
   const [anularError, setAnularError] = useState<string | null>(null);
+
+  // Factura electrónica desde la venta (crea la factura vinculada y abre su pantalla SIFEN/KuDE)
+  const [facturarTarget, setFacturarTarget] = useState<Venta | null>(null);
+  const [facturarLoading, setFacturarLoading] = useState(false);
+  const [facturarError, setFacturarError] = useState<string | null>(null);
+  const [clientesLista, setClientesLista] = useState<Array<{ id: string; nombre?: string | null; empresa?: string | null; ruc?: string | null }>>([]);
+  const [clienteBusq, setClienteBusq] = useState("");
+  const [facturarClienteId, setFacturarClienteId] = useState("");
+
+  async function irAFactura(v: Venta, clienteId?: string) {
+    setFacturarLoading(true); setFacturarError(null);
+    try {
+      const r = await fetchWithSupabaseSession(`/api/ventas/${v.id}/factura`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(clienteId ? { cliente_id: clienteId } : {}),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && j?.success && j.data?.factura_id) {
+        window.location.href = `/facturas/${j.data.factura_id}`;
+        return;
+      }
+      if (j?.code === "CLIENTE_REQUERIDO") {
+        setFacturarTarget(v);
+        if (clientesLista.length === 0) {
+          const rc = await fetchWithSupabaseSession("/api/clientes");
+          const jc = await rc.json().catch(() => ({}));
+          if (rc.ok && Array.isArray(jc?.data)) setClientesLista(jc.data);
+        }
+        return;
+      }
+      throw new Error(j?.error ?? `Error ${r.status}`);
+    } catch (e) {
+      setFacturarTarget(v);
+      setFacturarError(e instanceof Error ? e.message : "No se pudo preparar la factura.");
+    } finally {
+      setFacturarLoading(false);
+    }
+  }
 
   async function confirmarAnulacion() {
     if (!anularTarget) return;
@@ -451,6 +491,15 @@ export default function VentasPage() {
                             >
                               Imprimir
                             </a>
+                            <button
+                              type="button"
+                              onClick={() => { setFacturarClienteId(""); setClienteBusq(""); setFacturarError(null); void irAFactura(v); }}
+                              disabled={facturarLoading}
+                              className="inline-flex items-center justify-center rounded-md border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100 transition-colors disabled:opacity-50"
+                              title="Emitir factura electrónica e imprimir el KuDE (no vuelve a registrar la venta)"
+                            >
+                              Factura electrónica
+                            </button>
                             {v.genera_nota_remision && (
                               <a
                                 href={`/api/ventas/${v.id}/ticket?tipo=remision`}
@@ -599,6 +648,76 @@ export default function VentasPage() {
                   </div>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {facturarTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onClick={() => { if (!facturarLoading) { setFacturarTarget(null); setFacturarError(null); } }}
+        >
+          <div
+            className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div>
+              <h3 className="text-base font-semibold text-slate-900">Factura electrónica — {facturarTarget.numero_control}</h3>
+              <p className="mt-1 text-sm text-slate-600">
+                Total: <strong>Gs. {Math.round(facturarTarget.total).toLocaleString("es-PY")}</strong>
+              </p>
+              <p className="mt-2 text-xs text-slate-500">
+                Elegí el cliente de la factura. No se vuelve a registrar la venta, el stock ni la caja.
+              </p>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600 mb-1">Cliente *</label>
+              <input
+                value={clienteBusq}
+                onChange={(e) => setClienteBusq(e.target.value)}
+                placeholder="Buscar cliente por nombre o RUC"
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-emerald-500/30"
+              />
+              <div className="mt-2 max-h-48 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100">
+                {clientesLista
+                  .filter((c) => {
+                    const q = clienteBusq.trim().toLowerCase();
+                    if (!q) return true;
+                    return `${c.nombre ?? ""} ${c.empresa ?? ""} ${c.ruc ?? ""}`.toLowerCase().includes(q);
+                  })
+                  .map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => setFacturarClienteId(c.id)}
+                      className={`block w-full px-3 py-2 text-left text-sm hover:bg-slate-50 ${facturarClienteId === c.id ? "bg-emerald-50 font-semibold" : ""}`}
+                    >
+                      {c.empresa || c.nombre}{c.ruc ? ` · RUC ${c.ruc}` : ""}
+                    </button>
+                  ))}
+              </div>
+            </div>
+            {facturarError && (
+              <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-md px-3 py-2">{facturarError}</p>
+            )}
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => { if (!facturarLoading) { setFacturarTarget(null); setFacturarError(null); } }}
+                disabled={facturarLoading}
+                className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              >
+                Volver
+              </button>
+              <button
+                type="button"
+                onClick={() => void irAFactura(facturarTarget, facturarClienteId)}
+                disabled={facturarLoading || !facturarClienteId}
+                className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+              >
+                {facturarLoading ? "Preparando…" : "Continuar a la factura"}
+              </button>
             </div>
           </div>
         </div>
