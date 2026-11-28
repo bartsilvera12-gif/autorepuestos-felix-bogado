@@ -85,7 +85,8 @@ export async function buildKudePdf58mmBuffer(input: BuildKudePdfInput): Promise<
   if (fb) logoCandidates.push(fb);
   for (const b of logoCandidates) {
     try {
-      logoImg = await pdfDoc.embedPng(b);
+      const isJpg = b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+      logoImg = isJpg ? await pdfDoc.embedJpg(b) : await pdfDoc.embedPng(b);
       break;
     } catch {
       logoImg = null;

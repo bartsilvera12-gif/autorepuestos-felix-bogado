@@ -316,7 +316,8 @@ export async function buildKudePdfBuffer(input: BuildKudePdfInput): Promise<Buff
 
   for (const bytes of candidates) {
     try {
-      logoImg = await pdfDoc.embedPng(bytes);
+      const isJpg = bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+      logoImg = isJpg ? await pdfDoc.embedJpg(bytes) : await pdfDoc.embedPng(bytes);
       logoW = logoMaxW;
       const sc = logoW / logoImg.width;
       logoH = logoImg.height * sc;

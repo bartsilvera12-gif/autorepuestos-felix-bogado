@@ -93,7 +93,8 @@ export async function uploadKudeLogoPng(
   bytes: Buffer
 ): Promise<{ ok: true } | { ok: false; message: string }> {
   const { error } = await supabase.storage.from(SIFEN_STORAGE_BUCKET).upload(objectPath, bytes, {
-    contentType: "image/png",
+    contentType:
+      bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 ? "image/jpeg" : "image/png",
     upsert: true,
   });
   if (error) return { ok: false, message: error.message };

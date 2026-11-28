@@ -64,17 +64,18 @@ export async function POST(request: NextRequest) {
     }
 
     const tipo = String(file.type || "").toLowerCase();
-    if (tipo && tipo !== "image/png") {
+    if (tipo && tipo !== "image/png" && tipo !== "image/jpeg" && tipo !== "image/jpg") {
       return NextResponse.json(
-        errorResponse("Solo se aceptan logos en formato PNG (Content-Type image/png)"),
+        errorResponse("Solo se aceptan logos en formato PNG o JPG"),
         { status: 400 }
       );
     }
 
     const buf = Buffer.from(await file.arrayBuffer());
-    if (!isPngBuffer(buf)) {
+    const isJpg = buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+    if (!isPngBuffer(buf) && !isJpg) {
       return NextResponse.json(
-        errorResponse("El archivo no es un PNG válido (encabezado magic mismatch)"),
+        errorResponse("El archivo no es un PNG o JPG válido"),
         { status: 400 }
       );
     }

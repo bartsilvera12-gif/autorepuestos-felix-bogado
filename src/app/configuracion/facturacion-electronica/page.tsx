@@ -321,8 +321,8 @@ export default function FacturacionElectronicaSifenPage() {
     ev.target.value = "";
     if (!file) return;
 
-    if (file.type && file.type !== "image/png") {
-      setError("Solo se acepta logo en formato PNG.");
+    if (file.type && file.type !== "image/png" && file.type !== "image/jpeg") {
+      setError("Solo se acepta logo en formato PNG o JPG.");
       return;
     }
     if (file.size > 1 * 1024 * 1024) {
@@ -799,12 +799,12 @@ export default function FacturacionElectronicaSifenPage() {
           </p>
           <div className="space-y-5">
             <div>
-              <label className={fLabel}>Logo (PNG, máx. 1 MB)</label>
+              <label className={fLabel}>Logo (PNG o JPG, máx. 1 MB)</label>
               <input
                 ref={kudeLogoInputRef}
                 id={kudeLogoInputId}
                 type="file"
-                accept="image/png"
+                accept="image/png,image/jpeg"
                 disabled={!cfg || subiendoLogo || eliminandoLogo}
                 onChange={onKudeLogoFileChange}
                 className="sr-only"
