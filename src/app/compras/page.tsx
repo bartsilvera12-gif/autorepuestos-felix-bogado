@@ -87,6 +87,8 @@ export default function ComprasPage() {
   const [todas, setTodas] = useState<Compra[]>([]);
   const [busqueda, setBusqueda] = useState("");
   const [filtroTipoPago, setFiltroTipoPago] = useState<TipoPago | "">("");
+  const [fechaDesde, setFechaDesde] = useState("");
+  const [fechaHasta, setFechaHasta] = useState("");
   const [expandidos, setExpandidos] = useState<Set<string>>(new Set());
   const [cargandoLista, setCargandoLista] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -143,11 +145,20 @@ export default function ComprasPage() {
         g.numero_control.toLowerCase().includes(texto) ||
         g.items.some((i) => i.producto_nombre.toLowerCase().includes(texto));
       const coincideTipoPago = filtroTipoPago === "" || g.tipo_pago === filtroTipoPago;
-      return coincideTexto && coincideTipoPago;
+      let coincideFecha = true;
+      if (fechaDesde || fechaHasta) {
+        const d = new Date(g.fecha);
+        const dia = Number.isNaN(d.getTime())
+          ? String(g.fecha).slice(0, 10)
+          : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        if (fechaDesde && dia < fechaDesde) coincideFecha = false;
+        if (fechaHasta && dia > fechaHasta) coincideFecha = false;
+      }
+      return coincideTexto && coincideTipoPago && coincideFecha;
     });
-  }, [grupos, busqueda, filtroTipoPago]);
+  }, [grupos, busqueda, filtroTipoPago, fechaDesde, fechaHasta]);
 
-  const hayFiltros = busqueda || filtroTipoPago;
+  const hayFiltros = busqueda || filtroTipoPago || fechaDesde || fechaHasta;
 
   function toggle(numero: string) {
     setExpandidos((prev) => {
@@ -196,8 +207,18 @@ export default function ComprasPage() {
               { value: "contado", label: "Contado" },
               { value: "credito", label: "Crédito" },
             ]} />
+          <label className="flex items-center gap-2 text-sm text-gray-500">
+            Fecha desde
+            <input type="date" value={fechaDesde} max={fechaHasta || undefined}
+              onChange={(e) => setFechaDesde(e.target.value)} className={inputFilterClass} />
+          </label>
+          <label className="flex items-center gap-2 text-sm text-gray-500">
+            Fecha hasta
+            <input type="date" value={fechaHasta} min={fechaDesde || undefined}
+              onChange={(e) => setFechaHasta(e.target.value)} className={inputFilterClass} />
+          </label>
           {hayFiltros && (
-            <button onClick={() => { setBusqueda(""); setFiltroTipoPago(""); }}
+            <button onClick={() => { setBusqueda(""); setFiltroTipoPago(""); setFechaDesde(""); setFechaHasta(""); }}
               className="text-sm text-gray-400 hover:text-gray-600 transition-colors px-2">
               Limpiar filtros
             </button>
