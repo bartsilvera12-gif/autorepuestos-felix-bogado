@@ -43,6 +43,8 @@ export async function GET(request: NextRequest) {
         { header: "Categoría", value: (x) => x.categoria_nombre ?? "", width: 22 },
         { header: "Proveedor", value: (x) => x.proveedor_nombre ?? "", width: 24 },
         { header: "Unidades", value: (x) => x.unidades, width: 12 },
+        { header: "Stock actual", value: (x) => x.stock_actual, width: 14 },
+        { header: "Saldo a reponer", value: (x) => x.saldo_reponer, width: 16 },
         { header: "Ventas", value: (x) => x.ventas_count, width: 10 },
         { header: "Monto total", value: (x) => Math.round(x.total), width: 18 },
       ]),
