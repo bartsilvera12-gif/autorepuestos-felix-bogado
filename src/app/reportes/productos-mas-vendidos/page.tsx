@@ -229,10 +229,10 @@ export default function ProductosMasVendidosPage() {
                   <th className="py-3 pr-4 font-semibold">Producto</th>
                   <th className="py-3 pr-4 font-semibold">Categoría</th>
                   <th className="py-3 pr-4 font-semibold">Proveedor</th>
-                  <th className={`py-3 pr-4 font-semibold text-right ${orden === "unidades" ? "text-[#0EA5E9]" : ""}`}>Unidades</th>
+                  <th className={`py-3 pr-4 font-semibold text-right ${orden === "unidades" ? "text-[#0EA5E9]" : ""}`}>Unidades vendidas</th>
                   <th className="py-3 pr-4 font-semibold text-right">Stock actual</th>
                   <th className="py-3 pr-4 font-semibold text-right">Saldo a reponer</th>
-                  <th className="py-3 pr-4 font-semibold text-right">Ventas</th>
+                  <th className="py-3 pr-4 font-semibold text-right">N.º de ventas</th>
                   <th className={`py-3 pr-6 font-semibold text-right ${orden === "monto" ? "text-[#0EA5E9]" : ""}`}>Monto total</th>
                 </tr>
               </thead>
