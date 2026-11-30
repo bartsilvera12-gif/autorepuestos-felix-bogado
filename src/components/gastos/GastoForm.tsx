@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { getGastoCategorias, type GastoCategoria } from "@/lib/gastos/categorias";
 import { createGasto, updateGasto } from "@/lib/gastos/actions";
 import MontoInput from "@/components/ui/MontoInput";
 import type { Gasto, GastoInput } from "@/lib/gastos/actions";
@@ -30,6 +32,18 @@ export default function GastoForm({ gasto, onSuccess }: Props) {
     frecuencia: gasto?.frecuencia ?? "",
     fecha: gasto?.fecha ?? hoyAsuncionYmd(),
   });
+
+  const [categorias, setCategorias] = useState<GastoCategoria[]>([]);
+  useEffect(() => {
+    getGastoCategorias().then(setCategorias).catch(() => setCategorias([]));
+  }, []);
+  // Activas + la que ya tiene el gasto (aunque esté desactivada), sin repetir.
+  const opcionesCategoria = Array.from(
+    new Set([
+      ...categorias.filter((c) => c.activo).map((c) => c.nombre),
+      ...(form.categoria ? [form.categoria] : []),
+    ])
+  ).sort();
 
   function handleChange(e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) {
     const { name, value, type } = e.target;
@@ -84,14 +98,22 @@ export default function GastoForm({ gasto, onSuccess }: Props) {
         <div className="space-y-4">
           <div>
             <label className={fLabel}>Categoría</label>
-            <input
-              type="text"
+            <select
               name="categoria"
               value={form.categoria}
               onChange={handleChange}
-              placeholder="Ej: Servicios, Alquiler, Salarios"
               className={fInput}
-            />
+            >
+              <option value="">Sin categoría</option>
+              {opcionesCategoria.map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+            <Link href="/gastos/categorias" className="mt-1 inline-block text-xs text-[#0EA5E9] hover:underline">
+              Administrar categorías
+            </Link>
           </div>
           <div>
             <label className={fLabel}>Descripción</label>
