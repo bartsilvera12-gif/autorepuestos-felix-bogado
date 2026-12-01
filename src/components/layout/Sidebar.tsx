@@ -140,6 +140,7 @@ const MENU_STRUCTURE: MenuItem[] = [
   },
   { key: "buscador", slug: "buscador", label: "Consulta", href: "/buscador", icon: Search },
   { key: "ventas", slug: "ventas", label: "Caja", href: "/ventas", icon: ShoppingCart },
+  { key: "facturas_emitidas", slug: "ventas", label: "Facturas emitidas", href: "/facturas-emitidas", icon: ScrollText },
   { key: "presupuestos", slug: "presupuestos", label: "Presupuestos", href: "/presupuestos", icon: FileText },
   {
     key: "proyectos",
