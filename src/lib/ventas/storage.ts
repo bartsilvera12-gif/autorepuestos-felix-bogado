@@ -69,6 +69,7 @@ export async function saveVenta(
     permitirSinStock?: boolean;
     pedidoId?: string | null;
     ajusteTotal?: { total_original: number; total_final: number } | null;
+    comisionMecanico?: number | null;
   }
 ): Promise<ResultadoGuardarVenta> {
   if (!datos.items || datos.items.length === 0) {
@@ -97,6 +98,7 @@ export async function saveVenta(
         genera_nota_remision: datos.genera_nota_remision === true,
         pedido_id: opts?.pedidoId ?? null,
         ajuste_total: opts?.ajusteTotal ?? null,
+        comision_mecanico: opts?.comisionMecanico ?? null,
       }),
     });
 
