@@ -10,7 +10,7 @@ import type { Venta, LineaVenta } from "@/lib/ventas/types";
 import { createServiceRoleClientWithDbSchema } from "@/lib/supabase/empresa-data-schema";
 import { estaFacturado, marcarFacturado } from "@/lib/caja/facturacion";
 import { marcarPedidoFacturado } from "@/lib/pedidos-caja/server";
-import { getCajaAbiertaPg, registrarMovimientoPg } from "@/lib/caja/server/caja-pg";
+import { getCajaAbiertaPg } from "@/lib/caja/server/caja-pg";
 
 /**
  * Devuelve el id de la caja abierta (turno) o null si no hay ninguna. Si la
@@ -300,30 +300,6 @@ export async function POST(request: NextRequest) {
       });
     } catch (e) {
       console.error("[ventas/create] pago_detalle best-effort fallo (venta OK):", e instanceof Error ? e.message : e);
-    }
-
-    // Comisión de mecánico: egreso de caja (efectivo). No altera la venta ni la factura.
-    // Una sola vez por venta, aquí (la venta recién creada). Best-effort.
-    const comision = Math.round(Number(o.comision_mecanico) || 0);
-    if (comision > 0 && tipoVenta === "CONTADO") {
-      try {
-        const cajaId = await resolveCajaAbiertaId(schema, auth.empresa_id);
-        if (cajaId) {
-          await registrarMovimientoPg({
-            schema,
-            empresaId: auth.empresa_id,
-            cajaId,
-            tipo: "egreso",
-            concepto: `Comisión de mecánico - Venta ${numeroControl}`,
-            monto: comision,
-            medioPago: "efectivo",
-            observacion: `Venta ${numeroControl} (${ventaId})`,
-            usuarioId: auth.user.id,
-          });
-        }
-      } catch (e) {
-        console.error("[ventas/create] comisión mecánico no registrada (venta OK):", e instanceof Error ? e.message : e);
-      }
     }
 
     let sub = 0;

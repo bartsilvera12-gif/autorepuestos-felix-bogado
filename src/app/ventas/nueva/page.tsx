@@ -162,9 +162,6 @@ export default function NuevaVentaPage() {
   const [descuentoPct, setDescuentoPct] = useState(0);
   // Total final editable (ajuste manual del importe a cobrar). Vacío = sin ajuste.
   const [totalFinalStr, setTotalFinalStr] = useState("");
-  // Comisión de mecánico (opcional): sale de caja como egreso, no cambia el total facturado.
-  const [comisionStr, setComisionStr] = useState("");
-  const comisionNum = Math.max(0, Math.round(Number(comisionStr) || 0));
   // Si cambia el carrito o el descuento, el ajuste manual anterior ya no aplica.
   useEffect(() => {
     setTotalFinalStr("");
@@ -750,7 +747,6 @@ export default function NuevaVentaPage() {
           ajusteTotal: ajusteManualActivo
             ? { total_original: totalConDescuento, total_final: totalGeneral }
             : null,
-          comisionMecanico: tipoVenta === "CONTADO" && comisionNum > 0 ? comisionNum : null,
         }
       );
 
@@ -1225,30 +1221,6 @@ export default function NuevaVentaPage() {
                             </span>
                           </div>
                         </>
-                      )}
-                    </div>
-
-                    <div className="pt-2 border-t border-gray-200 space-y-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <label htmlFor="comision-mecanico" className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
-                          Comisión de mecánico
-                        </label>
-                        <input
-                          id="comision-mecanico"
-                          type="number"
-                          min={0}
-                          step={1}
-                          value={comisionStr}
-                          onChange={(e) => setComisionStr(e.target.value)}
-                          placeholder="0 (opcional)"
-                          className="w-32 rounded-md border border-slate-200 px-2 py-1 text-sm text-right tabular-nums focus:ring-2 focus:ring-[#0EA5E9] focus:outline-none"
-                        />
-                      </div>
-                      {comisionNum > 0 && (
-                        <div className="flex justify-between text-sm text-amber-700">
-                          <span>Neto en caja</span>
-                          <span className="tabular-nums font-medium">{formatGs(Math.max(0, totalGeneral - comisionNum))}</span>
-                        </div>
                       )}
                     </div>
 
