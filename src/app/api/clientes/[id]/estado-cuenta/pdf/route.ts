@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getTenantSupabaseFromAuth } from "@/lib/supabase/tenant-api";
 import { membreteA4 } from "@/lib/documentos/membrete";
+import { leerPeriodo, hayPeriodo, enPeriodo, calcularSaldosPeriodo } from "@/lib/clientes/estado-cuenta-periodo";
 
 /**
  * GET /api/clientes/[id]/estado-cuenta/pdf?auto=1
@@ -55,10 +56,12 @@ export async function GET(request: NextRequest, ctxParams: { params: Promise<{ i
 
   const cxcQ = await ctx.supabase
     .from("cuentas_por_cobrar")
-    .select("numero_venta, fecha_emision, fecha_vencimiento, total, saldo, estado")
+    .select("id, numero_venta, fecha_emision, fecha_vencimiento, total, saldo, estado")
     .eq("empresa_id", empresaId).eq("cliente_id", id).order("fecha_emision", { ascending: false });
+  const periodo = leerPeriodo(new URL(request.url).searchParams);
+  const cxcTodas = (cxcQ.data ?? []) as Record<string, unknown>[];
   let saldoPendiente = 0, vencido = 0;
-  const movs = ((cxcQ.data ?? []) as Record<string, unknown>[]).map((r) => {
+  const movsTodos = cxcTodas.map((r) => {
     const total = Number(r.total) || 0, saldo = Number(r.saldo) || 0;
     const venc = r.fecha_vencimiento ? String(r.fecha_vencimiento).slice(0, 10) : null;
     const vig = r.estado === "pendiente" || r.estado === "parcial";
@@ -67,12 +70,18 @@ export async function GET(request: NextRequest, ctxParams: { params: Promise<{ i
     if (vencida) vencido += saldo;
     return { numero: r.numero_venta, emision: r.fecha_emision, venc, total, cobrado: total - saldo, saldo, estado: r.estado, vencida };
   });
+  const movs = movsTodos.filter((m) => enPeriodo(m.emision, periodo));
 
   const cobQ = await ctx.supabase
     .from("cobros_clientes")
-    .select("fecha_pago, monto, metodo_pago, referencia, usuario_nombre")
-    .eq("empresa_id", empresaId).eq("cliente_id", id).order("fecha_pago", { ascending: false }).limit(500);
-  const cobros = (cobQ.data ?? []) as Record<string, unknown>[];
+    .select("cuenta_por_cobrar_id, fecha_pago, monto, metodo_pago, referencia, usuario_nombre")
+    .eq("empresa_id", empresaId).eq("cliente_id", id).order("fecha_pago", { ascending: false }).limit(5000);
+  const cobrosTodos = (cobQ.data ?? []) as Record<string, unknown>[];
+  const cobros = hayPeriodo(periodo) ? cobrosTodos.filter((c) => enPeriodo(c.fecha_pago, periodo)) : cobrosTodos.slice(0, 500);
+  const sp = hayPeriodo(periodo) ? calcularSaldosPeriodo(cxcTodas, cobrosTodos, periodo) : null;
+  const periodoTxt = sp
+    ? `Período: ${sp.desde ? fmtFecha(sp.desde) : "inicio"} al ${sp.hasta ? fmtFecha(sp.hasta) : "hoy"}`
+    : "Historial completo";
 
   let nombreEmpresa: string | null = null;
   try {
@@ -130,7 +139,7 @@ export async function GET(request: NextRequest, ctxParams: { params: Promise<{ i
   ${membreteA4()}
   <div class="head">
     <div><div class="negocio">ESTADO DE CUENTA</div><div class="tag">${esc(negocio)}</div></div>
-    <div class="meta">Emitido: ${fmtFecha(hoy)}</div>
+    <div class="meta">Emitido: ${fmtFecha(hoy)}<br>${esc(periodoTxt)}</div>
   </div>
   <div class="box">
     <h3>Cliente</h3>
@@ -145,6 +154,12 @@ export async function GET(request: NextRequest, ctxParams: { params: Promise<{ i
     <div class="card"><div class="l">Saldo pendiente</div><div class="v" style="color:#b45309">${fmtGs(saldoPendiente)}</div></div>
     <div class="card"><div class="l">Vencido</div><div class="v" style="color:#dc2626">${fmtGs(vencido)}</div></div>
   </div>
+  ${sp ? `<div class="cards">
+    <div class="card"><div class="l">Saldo anterior al período</div><div class="v">${fmtGs(sp.saldo_anterior)}</div></div>
+    <div class="card"><div class="l">Créditos del período</div><div class="v">${fmtGs(sp.creditos_periodo)}</div></div>
+    <div class="card"><div class="l">Cobrado en el período</div><div class="v" style="color:#047857">${fmtGs(sp.cobrado_periodo)}</div></div>
+    <div class="card"><div class="l">Saldo final del período</div><div class="v" style="color:#b45309">${fmtGs(sp.saldo_final)}</div></div>
+  </div>` : ""}
 
   <h2 class="sec">Cuentas a crédito</h2>
   <table>
@@ -158,7 +173,7 @@ export async function GET(request: NextRequest, ctxParams: { params: Promise<{ i
     <tbody>${filasCob || `<tr><td colspan="5" style="text-align:center">Sin cobros registrados</td></tr>`}</tbody>
   </table>
 
-  <p class="tot">Saldo pendiente total: ${fmtGs(saldoPendiente)}</p>
+  <p class="tot">${sp ? `Saldo final al ${sp.hasta ? fmtFecha(sp.hasta) : "día de hoy"}: ${fmtGs(sp.saldo_final)}` : `Saldo pendiente total: ${fmtGs(saldoPendiente)}`}</p>
   <div class="legal">Estado de cuenta emitido para control interno/comercial. Documento no fiscal.</div>
 </div>
 <script>try{ if (${auto ? "true" : "false"}) window.print(); }catch(e){}</script>

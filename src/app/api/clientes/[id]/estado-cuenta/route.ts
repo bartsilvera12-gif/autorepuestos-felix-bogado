@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getTenantSupabaseFromAuth } from "@/lib/supabase/tenant-api";
 import { successResponse, errorResponse } from "@/lib/api/response";
 import { API_ERRORS } from "@/lib/api/errors";
+import { leerPeriodo, hayPeriodo, enPeriodo, calcularSaldosPeriodo } from "@/lib/clientes/estado-cuenta-periodo";
 
 /**
  * GET /api/clientes/[id]/estado-cuenta — resumen + cuentas por cobrar + cobros del cliente.
@@ -52,7 +53,9 @@ export async function GET(request: NextRequest, ctxParams: { params: Promise<{ i
     if (cxcQ.error) throw new Error(cxcQ.error.message);
     let saldoPendiente = 0;
     let vencido = 0;
-    const movimientos = ((cxcQ.data ?? []) as Record<string, unknown>[]).map((r) => {
+    const periodo = leerPeriodo(new URL(request.url).searchParams);
+    const cxcTodas = (cxcQ.data ?? []) as Record<string, unknown>[];
+    const movimientos = cxcTodas.map((r) => {
       const total = Number(r.total) || 0;
       const saldo = Number(r.saldo) || 0;
       const venc = r.fecha_vencimiento ? String(r.fecha_vencimiento).slice(0, 10) : null;
@@ -73,6 +76,7 @@ export async function GET(request: NextRequest, ctxParams: { params: Promise<{ i
         vencida,
       };
     });
+    const movimientosVista = movimientos.filter((m) => enPeriodo(m.fecha_emision, periodo));
 
     // Historial de cobros del cliente.
     const cobQ = await ctx.supabase
@@ -81,9 +85,13 @@ export async function GET(request: NextRequest, ctxParams: { params: Promise<{ i
       .eq("empresa_id", empresaId)
       .eq("cliente_id", id)
       .order("fecha_pago", { ascending: false })
-      .limit(500);
+      .limit(5000);
     if (cobQ.error) throw new Error(cobQ.error.message);
-    const cobros = (cobQ.data ?? []) as Record<string, unknown>[];
+    const cobrosTodos = (cobQ.data ?? []) as Record<string, unknown>[];
+    const cobros = hayPeriodo(periodo)
+      ? cobrosTodos.filter((c) => enPeriodo(c.fecha_pago, periodo))
+      : cobrosTodos.slice(0, 500);
+    const saldos_periodo = hayPeriodo(periodo) ? calcularSaldosPeriodo(cxcTodas, cobrosTodos, periodo) : null;
 
     const resumen = {
       total_vendido: Math.round(totalVendido),
@@ -92,7 +100,7 @@ export async function GET(request: NextRequest, ctxParams: { params: Promise<{ i
       vencido: Math.round(vencido),
     };
 
-    return NextResponse.json(successResponse({ cliente, resumen, movimientos, cobros }));
+    return NextResponse.json(successResponse({ cliente, resumen, movimientos: movimientosVista, cobros, saldos_periodo }));
   } catch (err) {
     console.error("[/api/clientes/[id]/estado-cuenta GET]", err instanceof Error ? err.message : err);
     return NextResponse.json(errorResponse("No se pudo cargar el estado de cuenta."), { status: 500 });

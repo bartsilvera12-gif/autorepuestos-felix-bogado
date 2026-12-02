@@ -23,6 +23,13 @@ type Cobro = { id: string; fecha_pago: string; monto: number; metodo_pago: strin
 type Cliente = { id: string; nombre: string; ruc: string | null; telefono: string | null; direccion: string | null };
 type Resumen = { total_vendido: number; saldo_pendiente: number; total_cobrado: number; vencido: number };
 
+type SaldosPeriodo = { saldo_anterior: number; creditos_periodo: number; cobrado_periodo: number; saldo_final: number };
+
+function isoLocal(d: Date) {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
 const ESTADO_BADGE: Record<string, string> = {
   pendiente: "bg-amber-100 text-amber-700",
   parcial: "bg-sky-100 text-sky-700",
@@ -58,10 +65,37 @@ export default function EstadoCuentaPage() {
   const [cobrando, setCobrando] = useState<Mov | null>(null);
   const [reciboBusy, setReciboBusy] = useState<string | null>(null);
 
+  const [desde, setDesde] = useState("");
+  const [hasta, setHasta] = useState("");
+  const [saldosPeriodo, setSaldosPeriodo] = useState<SaldosPeriodo | null>(null);
+
+  const qs = new URLSearchParams();
+  if (desde) qs.set("desde", desde);
+  if (hasta) qs.set("hasta", hasta);
+  const qsStr = qs.toString();
+
+  function aplicarRango(d: string, h: string) {
+    setDesde(d);
+    setHasta(h);
+  }
+  function esta(tipo: "semana" | "mes" | "mes_anterior") {
+    const hoy = new Date();
+    if (tipo === "semana") {
+      const dow = (hoy.getDay() + 6) % 7; // lunes = 0
+      const ini = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - dow);
+      const fin = new Date(ini.getFullYear(), ini.getMonth(), ini.getDate() + 6);
+      aplicarRango(isoLocal(ini), isoLocal(fin));
+    } else if (tipo === "mes") {
+      aplicarRango(isoLocal(new Date(hoy.getFullYear(), hoy.getMonth(), 1)), isoLocal(new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0)));
+    } else {
+      aplicarRango(isoLocal(new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1)), isoLocal(new Date(hoy.getFullYear(), hoy.getMonth(), 0)));
+    }
+  }
+
   const cargar = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetchWithSupabaseSession(`/api/clientes/${id}/estado-cuenta`, { cache: "no-store" });
+      const res = await fetchWithSupabaseSession(`/api/clientes/${id}/estado-cuenta${qsStr ? `?${qsStr}` : ""}`, { cache: "no-store" });
       const body = await res.json();
       if (!res.ok || body?.success === false) {
         setError(body?.error ?? "No se pudo cargar el estado de cuenta.");
@@ -71,12 +105,14 @@ export default function EstadoCuentaPage() {
       setResumen(body.data.resumen);
       setMovs(body.data.movimientos ?? []);
       setCobros(body.data.cobros ?? []);
+      setSaldosPeriodo(body.data.saldos_periodo ?? null);
+      setError(null);
     } catch {
       setError("Error de red.");
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [id, qsStr]);
 
   useEffect(() => {
     void cargar();
@@ -86,7 +122,7 @@ export default function EstadoCuentaPage() {
     setCobrando(m);
   }
 
-  if (loading) {
+  if (loading && !cliente) {
     return <div className="p-6 flex items-center gap-2 text-sm text-gray-500"><Loader2 className="h-4 w-4 animate-spin" /> Cargando…</div>;
   }
   if (!cliente || !resumen) {
@@ -117,7 +153,7 @@ export default function EstadoCuentaPage() {
           </div>
         </div>
         <a
-          href={`/api/clientes/${id}/estado-cuenta/pdf?auto=1`}
+          href={`/api/clientes/${id}/estado-cuenta/pdf?auto=1${qsStr ? `&${qsStr}` : ""}`}
           target="_blank"
           rel="noopener"
           className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
@@ -127,6 +163,31 @@ export default function EstadoCuentaPage() {
       </div>
 
       {error && <div className="rounded-md bg-red-50 border border-red-200 p-3 text-sm text-red-700">{error}</div>}
+
+      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="text-xs font-medium text-gray-500">
+            Fecha desde
+            <input type="date" value={desde} max={hasta || undefined} onChange={(e) => setDesde(e.target.value)} className="mt-1 block rounded-lg border border-slate-300 px-2 py-1.5 text-sm text-gray-800" />
+          </label>
+          <label className="text-xs font-medium text-gray-500">
+            Fecha hasta
+            <input type="date" value={hasta} min={desde || undefined} onChange={(e) => setHasta(e.target.value)} className="mt-1 block rounded-lg border border-slate-300 px-2 py-1.5 text-sm text-gray-800" />
+          </label>
+          <button type="button" onClick={() => esta("semana")} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50">Esta semana</button>
+          <button type="button" onClick={() => esta("mes")} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50">Este mes</button>
+          <button type="button" onClick={() => esta("mes_anterior")} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50">Mes anterior</button>
+          <button type="button" onClick={() => aplicarRango("", "")} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50">Historial completo</button>
+        </div>
+        {saldosPeriodo && (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="rounded-lg border border-slate-200 p-3"><div className="text-xs text-gray-400">Saldo anterior al período</div><div className="font-bold text-slate-800">{fmtGs(saldosPeriodo.saldo_anterior)}</div></div>
+            <div className="rounded-lg border border-slate-200 p-3"><div className="text-xs text-gray-400">Créditos del período</div><div className="font-bold text-slate-800">{fmtGs(saldosPeriodo.creditos_periodo)}</div></div>
+            <div className="rounded-lg border border-emerald-200 p-3"><div className="text-xs text-emerald-600">Cobrado en el período</div><div className="font-bold text-emerald-700">{fmtGs(saldosPeriodo.cobrado_periodo)}</div></div>
+            <div className="rounded-lg border border-amber-200 p-3"><div className="text-xs text-amber-600">Saldo final del período</div><div className="font-bold text-amber-700">{fmtGs(saldosPeriodo.saldo_final)}</div></div>
+          </div>
+        )}
+      </div>
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
