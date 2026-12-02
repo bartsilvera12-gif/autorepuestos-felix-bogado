@@ -38,8 +38,12 @@ async function getReporte<T>(url: string): Promise<T | null> {
 
 const mq = (mes: string) => encodeURIComponent(mes);
 
-export const getEstadoCuentaReporte = (mes: string) =>
-  getReporte<EstadoCuentaReporte>(`/api/reportes/estado-cuenta?mes=${mq(mes)}`);
+export const getEstadoCuentaReporte = (mes: string, desde?: string, hasta?: string) =>
+  getReporte<EstadoCuentaReporte>(
+    desde || hasta
+      ? `/api/reportes/estado-cuenta?desde=${mq(desde || hasta || "")}&hasta=${mq(hasta || desde || "")}`
+      : `/api/reportes/estado-cuenta?mes=${mq(mes)}`
+  );
 export const getProveedoresReporte = (mes: string) =>
   getReporte<ProveedoresReporte>(`/api/reportes/proveedores?mes=${mq(mes)}`);
 export const getComprasReporte = (mes: string) =>

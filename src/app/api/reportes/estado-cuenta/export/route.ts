@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { getTenantSupabaseFromAuth } from "@/lib/supabase/tenant-api";
 import { fetchDataSchemaForEmpresaId } from "@/lib/supabase/empresa-data-schema";
 import { getEstadoCuenta } from "@/lib/reportes/server/reportes-pg";
-import { asuncionMesBoundsUtc, normalizarMes } from "@/lib/fechas/asuncion-bounds";
+import { resolverRangoEstadoCuenta } from "@/lib/fechas/asuncion-bounds";
 import { sheetFromRows, buildXlsxBufferSheets, xlsxResponseHeaders } from "@/lib/excel/export";
 
 /** GET /api/reportes/estado-cuenta/export?mes=YYYY-MM → XLSX (Resumen + Movimientos). */
@@ -11,13 +11,14 @@ export async function GET(request: NextRequest) {
   if (!ctx) return new Response("Unauthorized", { status: 401 });
   try {
     const schema = await fetchDataSchemaForEmpresaId(ctx.auth.empresa_id);
-    const mes = normalizarMes(new URL(request.url).searchParams.get("mes"));
-    const { start, end } = asuncionMesBoundsUtc(mes);
-    const r = await getEstadoCuenta(schema, ctx.auth.empresa_id, { mes, start, end, mesInicio: `${mes}-01` });
+    const sp = new URL(request.url).searchParams;
+    const b = resolverRangoEstadoCuenta(sp.get("mes"), sp.get("desde"), sp.get("hasta"));
+    const mes = b.desde ? `${b.desde}_a_${b.hasta}` : b.mes;
+    const r = await getEstadoCuenta(schema, ctx.auth.empresa_id, b);
 
     const resumen = [
       { concepto: "Reporte", valor: "Estado de cuenta" },
-      { concepto: "Mes", valor: mes },
+      { concepto: b.desde ? "Período" : "Mes", valor: b.desde ? `${b.desde} a ${b.hasta}` : mes },
       { concepto: "Ingresos por ventas", valor: r.ingresosVentas },
       { concepto: "Compras", valor: r.compras },
       { concepto: "Gastos", valor: r.gastos },

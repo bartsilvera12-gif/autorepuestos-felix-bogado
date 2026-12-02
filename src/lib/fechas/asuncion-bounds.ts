@@ -92,6 +92,30 @@ export function mesesRecientesAsuncion(n: number, now: Date = new Date()): strin
   return out;
 }
 
+const reYmd = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Rango del estado de cuenta: con `desde` y/o `hasta` (YYYY-MM-DD) se usa ese período
+ * personalizado; si no, el mes (`mes` YYYY-MM).
+ */
+export function resolverRangoEstadoCuenta(
+  mes?: string | null,
+  desde?: string | null,
+  hasta?: string | null
+): { mes: string; start: string; end: string; mesInicio: string; desde?: string; hasta?: string } {
+  const d = desde && reYmd.test(desde) ? desde : null;
+  const h = hasta && reYmd.test(hasta) ? hasta : null;
+  const m = normalizarMes(mes);
+  if (!d && !h) {
+    return { mes: m, ...asuncionMesBoundsUtc(m), mesInicio: `${m}-01` };
+  }
+  const x = (d ?? h) as string;
+  const y = (h ?? d) as string;
+  const [a, z] = x <= y ? [x, y] : [y, x];
+  const { start, end } = asuncionRangeBoundsUtc(a, z);
+  return { mes: a.slice(0, 7), start, end, mesInicio: `${a.slice(0, 7)}-01`, desde: a, hasta: z };
+}
+
 /** Valida formato `YYYY-MM`; si no, devuelve el mes actual. */
 export function normalizarMes(mes?: string | null): string {
   return mes && /^\d{4}-\d{2}$/.test(mes) ? mes : mesActualAsuncion();

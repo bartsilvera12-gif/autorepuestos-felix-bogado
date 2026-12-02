@@ -47,6 +47,9 @@ export interface MesBounds {
   start: string;
   end: string;
   mesInicio: string; // YYYY-MM-01
+  /** Rango personalizado (YYYY-MM-DD) para gastos; si falta, se usa el mes. */
+  desde?: string;
+  hasta?: string;
 }
 
 const num = (v: unknown): number => Number(v ?? 0) || 0;
@@ -63,6 +66,13 @@ export async function getEstadoCuenta(
   const tCompras = quoteSchemaTable(schema, "compras");
   const tGastos = quoteSchemaTable(schema, "gastos");
   const p = pool();
+  const gDesde = b.desde ?? b.mesInicio;
+  const gHasta =
+    b.hasta ??
+    (() => {
+      const [y, m] = b.mesInicio.split("-").map(Number);
+      return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); // último día del mes
+    })();
 
   const ventasQ = p.query<{ total: number }>(
     `SELECT COALESCE(SUM(total),0)::float8 AS total FROM ${tVentas}
@@ -78,8 +88,8 @@ export async function getEstadoCuenta(
   );
   const gastosQ = p.query<{ total: number }>(
     `SELECT COALESCE(SUM(monto),0)::float8 AS total FROM ${tGastos}
-      WHERE empresa_id=$1::uuid AND fecha>=$2::date AND fecha < ($2::date + interval '1 month')`,
-    [empresaId, b.mesInicio]
+      WHERE empresa_id=$1::uuid AND fecha>=$2::date AND fecha < ($3::date + interval '1 day')`,
+    [empresaId, gDesde, gHasta]
   );
   const porCobrarQ = p.query<{ total: number }>(
     `SELECT COALESCE(SUM(total),0)::float8 AS total FROM ${tVentas}
@@ -112,9 +122,9 @@ export async function getEstadoCuenta(
         SELECT fecha::timestamptz, 'Gasto'::text, COALESCE(categoria,''),
                COALESCE(descripcion,''), 0::float8, monto::float8
           FROM ${tGastos}
-         WHERE empresa_id=$1::uuid AND fecha>=$4::date AND fecha < ($4::date + interval '1 month')
+         WHERE empresa_id=$1::uuid AND fecha>=$4::date AND fecha < ($5::date + interval '1 day')
       ) m ORDER BY fecha ASC`,
-    [empresaId, b.start, b.end, b.mesInicio]
+    [empresaId, b.start, b.end, gDesde, gHasta]
   );
 
   const [ventas, compras, gastos, porCobrar, porPagar, movs] = await Promise.all([

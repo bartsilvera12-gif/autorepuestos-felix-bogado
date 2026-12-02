@@ -25,6 +25,8 @@ function formatFecha(iso: string) {
 
 export default function EstadoCuentaReportePage() {
   const [mes, setMes] = useState(mesActualAsuncion());
+  const [desde, setDesde] = useState("");
+  const [hasta, setHasta] = useState("");
   const [data, setData] = useState<EstadoCuentaReporte | null>(null);
   const [cargando, setCargando] = useState(true);
   const [clientes, setClientes] = useState<{ id: string; nombre: string }[]>([]);
@@ -49,9 +51,9 @@ export default function EstadoCuentaReportePage() {
   useEffect(() => {
     let cancel = false;
     setCargando(true);
-    getEstadoCuentaReporte(mes).then((d) => { if (!cancel) { setData(d); setCargando(false); } });
+    getEstadoCuentaReporte(mes, desde, hasta).then((d) => { if (!cancel) { setData(d); setCargando(false); } });
     return () => { cancel = true; };
-  }, [mes]);
+  }, [mes, desde, hasta]);
 
   return (
     <div className="space-y-8">
@@ -63,8 +65,22 @@ export default function EstadoCuentaReportePage() {
         backLabel="Reportes"
         actions={
           <div className="flex items-center gap-3">
-            <MesSelector mes={mes} onChange={setMes} />
-            <ExportExcelButton url={`/api/reportes/estado-cuenta/export?mes=${mes}`} />
+            <MesSelector mes={mes} onChange={(m) => { setDesde(""); setHasta(""); setMes(m); }} />
+            <label className="flex items-center gap-1 text-sm text-slate-600">
+              Desde
+              <input type="date" aria-label="Fecha desde" value={desde} max={hasta || undefined} onChange={(e) => setDesde(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm" />
+            </label>
+            <label className="flex items-center gap-1 text-sm text-slate-600">
+              Hasta
+              <input type="date" aria-label="Fecha hasta" value={hasta} min={desde || undefined} onChange={(e) => setHasta(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm" />
+            </label>
+            <ExportExcelButton
+              url={
+                desde || hasta
+                  ? `/api/reportes/estado-cuenta/export?desde=${desde || hasta}&hasta=${hasta || desde}`
+                  : `/api/reportes/estado-cuenta/export?mes=${mes}`
+              }
+            />
           </div>
         }
       />
