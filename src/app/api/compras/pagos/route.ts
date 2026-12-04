@@ -102,6 +102,22 @@ export async function POST(request: NextRequest) {
       (typeof body.proveedor_nombre === "string" && body.proveedor_nombre.trim()) ||
       docRow.proveedor_nombre || null;
 
+    // Fecha real del pago (YYYY-MM-DD o ISO). Si es solo fecha, se guarda al mediodía
+    // de Paraguay para que no cambie de día por zona horaria. created_at conserva
+    // el momento real de carga (auditoría).
+    let fechaPago = new Date().toISOString();
+    if (typeof body.fecha === "string" && body.fecha.trim()) {
+      const f = body.fecha.trim();
+      const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(f) ? `${f}T12:00:00-03:00` : f);
+      if (Number.isNaN(d.getTime())) {
+        return NextResponse.json(errorResponse("fecha inválida."), { status: 400 });
+      }
+      if (d.getTime() > Date.now() + 36 * 3600 * 1000) {
+        return NextResponse.json(errorResponse("La fecha de pago no puede ser futura."), { status: 400 });
+      }
+      fechaPago = d.toISOString();
+    }
+
     const ins = await supabase
       .from("compras_pagos")
       .insert({
@@ -116,7 +132,7 @@ export async function POST(request: NextRequest) {
         entidad_nombre: typeof body.entidad_nombre === "string" ? body.entidad_nombre.trim() || null : null,
         referencia: typeof body.referencia === "string" ? body.referencia.trim() || null : null,
         observaciones: typeof body.observaciones === "string" ? body.observaciones.trim() || null : null,
-        fecha: typeof body.fecha === "string" ? body.fecha : new Date().toISOString(),
+        fecha: fechaPago,
         usuario_nombre: auth.user?.email ?? null,
         created_by: auth.user?.id ?? null,
       })

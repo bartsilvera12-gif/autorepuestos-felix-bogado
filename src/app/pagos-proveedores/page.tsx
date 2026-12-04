@@ -63,6 +63,8 @@ export default function PagosProveedoresPage() {
   const [pagoMetodo, setPagoMetodo] = useState<"efectivo" | "transferencia" | "tarjeta" | "cheque" | "otro">("efectivo");
   const [pagoReferencia, setPagoReferencia] = useState("");
   const [pagoObs, setPagoObs] = useState("");
+  const hoyLocal = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Asuncion" });
+  const [pagoFecha, setPagoFecha] = useState(hoyLocal());
   const [pagoSaving, setPagoSaving] = useState(false);
   const [pagoError, setPagoError] = useState<string | null>(null);
 
@@ -183,6 +185,7 @@ export default function PagosProveedoresPage() {
     setPagoMetodo("efectivo");
     setPagoReferencia("");
     setPagoObs("");
+    setPagoFecha(hoyLocal());
     setPagoError(null);
     setPagosDoc([]);
     void cargarPagosDoc(d.numero_control);
@@ -210,6 +213,7 @@ export default function PagosProveedoresPage() {
           metodo_pago: pagoMetodo,
           referencia: pagoReferencia || null,
           observaciones: pagoObs || null,
+          fecha: pagoFecha || undefined,
         }),
       });
       const j = await r.json();
@@ -435,6 +439,11 @@ export default function PagosProveedoresPage() {
                 <label className="mb-1 block text-xs font-medium text-slate-600">Monto a pagar</label>
                 <input type="number" min="0" step="0.01" value={pagoMonto} onChange={(e) => setPagoMonto(e.target.value)} autoFocus
                   className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm tabular-nums" />
+              </div>
+              <div>
+                <label htmlFor="pago-fecha" className="mb-1 block text-xs font-medium text-slate-600">Fecha de pago</label>
+                <input id="pago-fecha" type="date" value={pagoFecha} max={hoyLocal()} onChange={(e) => setPagoFecha(e.target.value)}
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-600">Método de pago</label>
