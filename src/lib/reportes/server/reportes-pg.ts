@@ -574,7 +574,8 @@ export async function getReporteProductosMasVendidos(
             SUM(vi.cantidad)::float8 AS unidades,
             SUM(vi.total_linea)::float8 AS total,
             COUNT(DISTINCT v.id)::int AS ventas_count,
-            MAX(p.stock_actual)::float8 AS stock_actual
+            MAX(p.stock_actual)::float8 AS stock_actual,
+            MAX(p.costo_promedio)::float8 AS costo_unitario
        FROM ${tVI} vi
        JOIN ${tV} v ON v.id=vi.venta_id
        JOIN ${tProd} p ON p.id=vi.producto_id AND p.empresa_id=vi.empresa_id
@@ -615,6 +616,7 @@ export async function getReporteProductosMasVendidos(
     total: num(r.total),
     ventas_count: num(r.ventas_count),
     stock_actual: num(r.stock_actual),
+    costo_unitario: num(r.costo_unitario),
     saldo_reponer: Math.max(num(r.unidades) - num(r.stock_actual), 0),
   }));
 

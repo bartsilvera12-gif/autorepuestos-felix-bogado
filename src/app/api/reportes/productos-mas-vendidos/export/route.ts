@@ -44,6 +44,7 @@ export async function GET(request: NextRequest) {
         { header: "Proveedor", value: (x) => x.proveedor_nombre ?? "", width: 24 },
         { header: "Unidades vendidas", value: (x) => x.unidades, width: 18 },
         { header: "Stock actual", value: (x) => x.stock_actual, width: 14 },
+        { header: "Costo unitario", value: (x) => Math.round(x.costo_unitario), width: 16 },
         { header: "Saldo a reponer", value: (x) => x.saldo_reponer, width: 16 },
         { header: "N.º de ventas", value: (x) => x.ventas_count, width: 14 },
         { header: "Monto total", value: (x) => Math.round(x.total), width: 18 },

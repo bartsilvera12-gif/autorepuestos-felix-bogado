@@ -216,6 +216,7 @@ export interface ProductoMasVendidoRow {
   total: number;                // SUM(total_linea)
   ventas_count: number;         // ventas distintas que incluyeron el producto
   stock_actual: number;         // productos.stock_actual
+  costo_unitario: number;       // productos.costo_promedio (Gs)
   saldo_reponer: number;        // max(unidades - stock_actual, 0)
 }
 

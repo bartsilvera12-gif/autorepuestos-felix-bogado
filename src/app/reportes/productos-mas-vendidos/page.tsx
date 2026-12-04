@@ -222,7 +222,7 @@ export default function ProductosMasVendidosPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1020px] text-left text-sm">
+            <table className="w-full min-w-[1140px] text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-100 bg-slate-50/60 text-[11px] uppercase tracking-wide text-slate-400">
                   <th className="py-3 pl-6 pr-3 font-semibold w-14">#</th>
@@ -231,6 +231,7 @@ export default function ProductosMasVendidosPage() {
                   <th className="py-3 pr-4 font-semibold">Proveedor</th>
                   <th className={`py-3 pr-4 font-semibold text-right ${orden === "unidades" ? "text-[#0EA5E9]" : ""}`}>Unidades vendidas</th>
                   <th className="py-3 pr-4 font-semibold text-right">Stock actual</th>
+                  <th className="py-3 pr-4 font-semibold text-right">Costo unitario</th>
                   <th className="py-3 pr-4 font-semibold text-right">Saldo a reponer</th>
                   <th className="py-3 pr-4 font-semibold text-right">N.º de ventas</th>
                   <th className={`py-3 pr-6 font-semibold text-right ${orden === "monto" ? "text-[#0EA5E9]" : ""}`}>Monto total</th>
@@ -276,6 +277,7 @@ export default function ProductosMasVendidosPage() {
                         </div>
                       </td>
                       <td className="py-3 pr-4 text-right tabular-nums text-slate-600">{formatNum(p.stock_actual)}</td>
+                      <td className="py-3 pr-4 text-right tabular-nums text-slate-600">{formatGs(p.costo_unitario)}</td>
                       <td className={`py-3 pr-4 text-right tabular-nums ${p.saldo_reponer > 0 ? "font-semibold text-rose-600" : "text-slate-400"}`}>{formatNum(p.saldo_reponer)}</td>
                       <td className="py-3 pr-4 text-right tabular-nums text-slate-500">{p.ventas_count}</td>
                       <td className="py-3 pr-6">
