@@ -21,7 +21,7 @@ import { API_ERRORS } from "@/lib/api/errors";
 const COLS =
   "id, numero_control, proveedor_id, proveedor_nombre, monto, moneda, " +
   "metodo_pago, entidad_id, entidad_nombre, referencia, observaciones, " +
-  "fecha, created_at, usuario_nombre";
+  "fecha, created_at, usuario_nombre, estado, monto_original, anulado_motivo, anulado_at, anulado_por";
 
 const METODOS = new Set(["efectivo", "transferencia", "tarjeta", "cheque", "otro"]);
 

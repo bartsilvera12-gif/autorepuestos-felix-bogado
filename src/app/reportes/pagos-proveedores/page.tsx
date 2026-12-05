@@ -15,6 +15,9 @@ type Pago = {
   metodo_pago: string | null;
   referencia: string | null;
   fecha: string;
+  estado?: string | null;
+  monto_original?: number | string | null;
+  anulado_motivo?: string | null;
 };
 type Proveedor = { id: string; nombre: string };
 
@@ -112,7 +115,7 @@ export default function ReportePagosProveedoresPage() {
 
       <div className="grid grid-cols-2 gap-3">
         <StatCard compact label="Total pagado" value={fmtGs(total)} accent hint="suma de los pagos filtrados" />
-        <StatCard compact label="Cantidad de pagos" value={String(pagos.length)} />
+        <StatCard compact label="Cantidad de pagos" value={String(pagos.filter((p) => p.estado !== "anulado").length)} hint={`${pagos.filter((p) => p.estado === "anulado").length} anulado(s)`} />
       </div>
 
       <div className="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-sm">
@@ -134,8 +137,16 @@ export default function ReportePagosProveedoresPage() {
                 <tr><td colSpan={6} className="py-12 text-center text-sm text-slate-400">No hay pagos para los filtros seleccionados.</td></tr>
               )}
               {!cargando && pagos.map((p) => (
-                <tr key={p.id} className="hover:bg-slate-50">
-                  <td className="px-4 py-3 text-slate-800">{p.proveedor_nombre ?? "—"}</td>
+                <tr key={p.id} className={`hover:bg-slate-50 ${p.estado === "anulado" ? "text-slate-400 line-through" : ""}`}>
+                  <td className="px-4 py-3 text-slate-800">
+                    {p.proveedor_nombre ?? "—"}
+                    {p.estado === "anulado" && (
+                      <span className="ml-2 inline-block rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-semibold text-red-700 no-underline" title={p.anulado_motivo ?? ""}>Anulado</span>
+                    )}
+                    {p.estado !== "anulado" && p.monto_original != null && (
+                      <span className="ml-2 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-700" title={`Importe original: ${fmtGs(Number(p.monto_original))}`}>Editado</span>
+                    )}
+                  </td>
                   <td className="px-4 py-3 text-slate-600">{fmtFecha(p.fecha)}</td>
                   <td className="px-4 py-3 font-mono text-xs text-slate-700">{p.numero_control ?? "—"}</td>
                   <td className="px-4 py-3 text-slate-600">{METODO_LABEL[p.metodo_pago ?? ""] ?? p.metodo_pago ?? "—"}</td>

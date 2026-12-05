@@ -73,6 +73,7 @@ export async function GET(request: NextRequest) {
         .from("compras_pagos")
         .select("numero_control, monto")
         .eq("empresa_id", empresaId)
+        .neq("estado", "anulado")
         .range(offset, offset + CHUNK - 1);
       if (r.error) throw new Error(r.error.message);
       const batch = (r.data ?? []) as unknown as PagoRow[];

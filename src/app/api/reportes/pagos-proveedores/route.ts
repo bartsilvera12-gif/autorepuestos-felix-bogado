@@ -18,6 +18,9 @@ type Pago = {
   metodo_pago: string | null;
   referencia: string | null;
   fecha: string;
+  estado?: string | null;
+  monto_original?: number | string | null;
+  anulado_motivo?: string | null;
 };
 
 const METODO_LABEL: Record<string, string> = {
@@ -44,7 +47,7 @@ export async function GET(request: NextRequest) {
 
     let q = supabase
       .from("compras_pagos")
-      .select("id, numero_control, proveedor_id, proveedor_nombre, monto, moneda, metodo_pago, referencia, fecha")
+      .select("id, numero_control, proveedor_id, proveedor_nombre, monto, moneda, metodo_pago, referencia, fecha, estado, monto_original, anulado_motivo")
       .eq("empresa_id", auth.empresa_id)
       .order("fecha", { ascending: false })
       .range(0, 4999);
@@ -55,7 +58,9 @@ export async function GET(request: NextRequest) {
     const { data, error } = await q;
     if (error) throw new Error(error.message);
     const pagos = ((data ?? []) as unknown as Pago[]).map((p) => ({ ...p, monto: Number(p.monto) || 0 }));
-    const total = pagos.reduce((s, p) => s + p.monto, 0);
+    // Los pagos anulados quedan listados pero no suman al total.
+    const total = pagos.reduce((s, p) => s + (p.estado === "anulado" ? 0 : p.monto), 0);
+    const activos = pagos.filter((p) => p.estado !== "anulado").length;
 
     if (url.searchParams.get("format") === "xlsx") {
       const buf = buildXlsxBufferSheets([
@@ -66,11 +71,15 @@ export async function GET(request: NextRequest) {
           { header: "Importe abonado", value: (x) => Math.round(x.monto), width: 18 },
           { header: "Método de pago", value: (x) => METODO_LABEL[x.metodo_pago ?? ""] ?? x.metodo_pago ?? "", width: 16 },
           { header: "Referencia", value: (x) => x.referencia ?? "", width: 22 },
+          { header: "Estado", value: (x) => (x.estado === "anulado" ? "Anulado" : x.monto_original != null ? "Editado" : "Activo"), width: 12 },
+          { header: "Importe original", value: (x) => (x.monto_original != null ? Math.round(Number(x.monto_original)) : ""), width: 18 },
+          { header: "Motivo anulación", value: (x) => x.anulado_motivo ?? "", width: 28 },
         ]),
         sheetFromRows("Resumen", [
           { concepto: "Desde", valor: desde || "—" },
           { concepto: "Hasta", valor: hasta || "—" },
-          { concepto: "Cantidad de pagos", valor: pagos.length },
+          { concepto: "Cantidad de pagos", valor: activos },
+          { concepto: "Pagos anulados", valor: pagos.length - activos },
           { concepto: "Total pagado", valor: Math.round(total) },
         ], [
           { header: "Concepto", value: (x) => x.concepto, width: 24 },

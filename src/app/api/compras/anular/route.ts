@@ -62,14 +62,15 @@ export async function POST(request: NextRequest) {
       .from("compras_pagos")
       .select("id, monto", { count: "exact" })
       .eq("empresa_id", empresaId)
-      .eq("numero_control", numeroControl);
+      .eq("numero_control", numeroControl)
+      .neq("estado", "anulado");
     if (pQ.error) throw new Error(pQ.error.message);
     const pagos = (pQ.data ?? []) as Array<{ id: string; monto: number | string }>;
     if (pagos.length > 0) {
       const totalPagado = pagos.reduce((s, p) => s + (Number(p.monto) || 0), 0);
       return NextResponse.json(errorResponse(
         `La compra tiene ${pagos.length} pago(s) registrado(s) por un total de Gs. ${Math.round(totalPagado).toLocaleString("es-PY")}. ` +
-        `Eliminá primero los pagos desde "Pagos a proveedores" antes de anular.`
+        `Anulá primero los pagos desde "Pagos a proveedores" antes de anular la compra.`
       ), { status: 409 });
     }
 

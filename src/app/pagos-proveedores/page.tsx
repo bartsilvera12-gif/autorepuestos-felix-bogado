@@ -76,6 +76,9 @@ export default function PagosProveedoresPage() {
     metodo_pago: string | null;
     referencia: string | null;
     fecha: string;
+    estado?: string | null;
+    monto_original?: number | string | null;
+    anulado_motivo?: string | null;
   };
   const [pagosDoc, setPagosDoc] = useState<PagoExistente[]>([]);
   const [pagosDocLoading, setPagosDocLoading] = useState(false);
@@ -126,21 +129,60 @@ export default function PagosProveedoresPage() {
     }
   }, []);
 
-  async function eliminarPago(p: PagoExistente) {
-    if (!modalDoc) return;
-    if (!window.confirm(
-      `¿Eliminar este pago?\n\nMonto: ${fmtGs(p.monto)} · ${p.metodo_pago ?? ""}\n${p.referencia ? `Ref: ${p.referencia}` : ""}\n\nEl saldo del documento se va a actualizar automáticamente.`
-    )) return;
-    setEliminandoId(p.id);
+  // Editar importe / anular un pago ya registrado
+  const [editPago, setEditPago] = useState<PagoExistente | null>(null);
+  const [editMonto, setEditMonto] = useState("");
+  const [editMotivo, setEditMotivo] = useState("");
+  const [anularPago, setAnularPago] = useState<PagoExistente | null>(null);
+  const [anularPagoMotivo, setAnularPagoMotivo] = useState("");
+  const [accionError, setAccionError] = useState<string | null>(null);
+
+  async function guardarEdicionPago() {
+    if (!modalDoc || !editPago) return;
+    const monto = parseFloat(editMonto);
+    if (!Number.isFinite(monto) || monto <= 0) { setAccionError("Importe inválido."); return; }
+    const maximo = modalDoc.saldo_pendiente + Number(editPago.monto);
+    if (monto > maximo + 0.005) {
+      setAccionError(`El importe (${fmtGs(monto)}) supera el saldo disponible (${fmtGs(maximo)}).`);
+      return;
+    }
+    setEliminandoId(editPago.id); setAccionError(null);
     try {
-      const r = await fetchWithSupabaseSession(`/api/compras/pagos/${p.id}`, { method: "DELETE" });
+      const r = await fetchWithSupabaseSession(`/api/compras/pagos/${editPago.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ monto, motivo: editMotivo.trim() || null }),
+      });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j?.success) throw new Error(j?.error ?? `Error ${r.status}`);
-      // Refrescar pagos del modal Y la lista de docs (saldo cambió).
+      setEditPago(null); setEditMotivo("");
       await cargarPagosDoc(modalDoc.numero_control);
       await cargar();
     } catch (e) {
-      setPagoError(e instanceof Error ? e.message : "No se pudo eliminar el pago.");
+      setAccionError(e instanceof Error ? e.message : "No se pudo editar el pago.");
+    } finally {
+      setEliminandoId(null);
+    }
+  }
+
+  async function confirmarAnulacionPago() {
+    if (!modalDoc || !anularPago) return;
+    const motivo = anularPagoMotivo.trim();
+    if (motivo.length < 3) { setAccionError("El motivo es obligatorio (mínimo 3 caracteres)."); return; }
+    setEliminandoId(anularPago.id); setAccionError(null);
+    try {
+      const r = await fetchWithSupabaseSession(`/api/compras/pagos/${anularPago.id}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ motivo }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j?.success) throw new Error(j?.error ?? `Error ${r.status}`);
+      setAnularPago(null); setAnularPagoMotivo("");
+      await cargarPagosDoc(modalDoc.numero_control);
+      await cargar();
+    } catch (e) {
+      setAccionError(e instanceof Error ? e.message : "No se pudo anular el pago.");
     } finally {
       setEliminandoId(null);
     }
@@ -167,6 +209,11 @@ export default function PagosProveedoresPage() {
 
   useEffect(() => { void cargar(); }, [cargar]);
 
+  // Mantener el documento abierto en el modal con el saldo actualizado.
+  useEffect(() => {
+    setModalDoc((prev) => (prev ? items.find((i) => i.numero_control === prev.numero_control) ?? prev : prev));
+  }, [items]);
+
   const filtrados = useMemo(() => {
     const q = filtroProveedor.trim().toLowerCase();
     if (!q) return items;
@@ -187,6 +234,7 @@ export default function PagosProveedoresPage() {
     setPagoObs("");
     setPagoFecha(hoyLocal());
     setPagoError(null);
+    setEditPago(null); setAnularPago(null); setAccionError(null);
     setPagosDoc([]);
     void cargarPagosDoc(d.numero_control);
   }
@@ -342,6 +390,11 @@ export default function PagosProveedoresPage() {
                           Anular
                         </button>
                       </div>
+                    ) : d.total_pagado > 0 ? (
+                      <button onClick={() => abrirPago(d)}
+                        className="rounded-md border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                        Ver pagos
+                      </button>
                     ) : <span className="text-slate-300">—</span>}
                   </td>
                 </tr>
@@ -409,31 +462,87 @@ export default function PagosProveedoresPage() {
                   <div className="border-b border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                     Pagos registrados ({pagosDoc.length})
                   </div>
-                  <ul className="divide-y divide-slate-100 max-h-40 overflow-y-auto">
+                  <ul className="divide-y divide-slate-100 max-h-56 overflow-y-auto">
                     {pagosDoc.map((p) => (
-                      <li key={p.id} className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
+                      <li key={p.id} className="px-3 py-2 text-xs">
+                       <div className="flex items-center justify-between gap-2">
                         <div className="min-w-0 flex-1">
-                          <div className="font-semibold tabular-nums text-slate-800">{fmtGs(p.monto)}</div>
+                          <div className={`font-semibold tabular-nums ${p.estado === "anulado" ? "text-slate-400 line-through" : "text-slate-800"}`}>
+                            {fmtGs(p.monto)}
+                            {p.estado === "anulado" && <span className="ml-2 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-semibold text-red-700 no-underline">Anulado</span>}
+                            {p.estado !== "anulado" && p.monto_original != null && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-700">Editado (antes {fmtGs(Number(p.monto_original))})</span>}
+                          </div>
+                          {p.estado === "anulado" && p.anulado_motivo && (
+                            <div className="text-[11px] text-red-600">Motivo: {p.anulado_motivo}</div>
+                          )}
                           <div className="text-[11px] text-slate-500">
                             {p.metodo_pago ?? "—"}
                             {p.referencia ? ` · ${p.referencia}` : ""}
                             {p.fecha ? ` · ${new Date(p.fecha).toLocaleDateString("es-PY", { day: "2-digit", month: "2-digit", year: "numeric" })}` : ""}
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => eliminarPago(p)}
-                          disabled={eliminandoId === p.id}
-                          className="shrink-0 rounded-md border border-red-200 bg-white px-2 py-1 text-[11px] font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
-                        >
-                          {eliminandoId === p.id ? "…" : "Eliminar"}
-                        </button>
+                        {p.estado !== "anulado" && (
+                          <div className="flex shrink-0 gap-1">
+                            <button
+                              type="button"
+                              onClick={() => { setEditPago(p); setEditMonto(String(p.monto)); setEditMotivo(""); setAnularPago(null); setAccionError(null); }}
+                              disabled={eliminandoId === p.id}
+                              className="rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                            >
+                              Editar pago
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => { setAnularPago(p); setAnularPagoMotivo(""); setEditPago(null); setAccionError(null); }}
+                              disabled={eliminandoId === p.id}
+                              className="rounded-md border border-red-200 bg-white px-2 py-1 text-[11px] font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+                            >
+                              Anular pago
+                            </button>
+                          </div>
+                        )}
+                       </div>
+                        {editPago?.id === p.id && (
+                          <div className="mt-2 space-y-2 rounded-md border border-slate-200 bg-slate-50 p-2">
+                            <label className="block text-[11px] font-medium text-slate-600">Nuevo importe</label>
+                            <input type="number" min="0" step="0.01" value={editMonto} onChange={(e) => setEditMonto(e.target.value)}
+                              className="w-full rounded-md border border-slate-300 px-2 py-1 text-xs tabular-nums" />
+                            <input type="text" value={editMotivo} onChange={(e) => setEditMotivo(e.target.value)}
+                              placeholder="Motivo de la corrección (opcional)"
+                              className="w-full rounded-md border border-slate-300 px-2 py-1 text-xs" />
+                            <div className="flex justify-end gap-2">
+                              <button type="button" onClick={() => setEditPago(null)} className="rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px]">Cancelar</button>
+                              <button type="button" onClick={guardarEdicionPago} disabled={eliminandoId === p.id || !editMonto}
+                                className="rounded-md bg-[#4FAEB2] px-3 py-1 text-[11px] font-medium text-white disabled:opacity-50">Guardar cambio</button>
+                            </div>
+                          </div>
+                        )}
+                        {anularPago?.id === p.id && (
+                          <div className="mt-2 space-y-2 rounded-md border border-red-200 bg-red-50 p-2">
+                            <div className="text-[11px] text-red-700">¿Anular este pago de {fmtGs(p.monto)}? El saldo del documento se actualiza y el pago queda en el historial.</div>
+                            <input type="text" value={anularPagoMotivo} onChange={(e) => setAnularPagoMotivo(e.target.value)}
+                              placeholder="Motivo de la anulación (obligatorio)"
+                              className="w-full rounded-md border border-slate-300 px-2 py-1 text-xs" />
+                            <div className="flex justify-end gap-2">
+                              <button type="button" onClick={() => setAnularPago(null)} className="rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px]">Volver</button>
+                              <button type="button" onClick={confirmarAnulacionPago} disabled={eliminandoId === p.id || anularPagoMotivo.trim().length < 3}
+                                className="rounded-md bg-red-600 px-3 py-1 text-[11px] font-medium text-white disabled:opacity-50">Sí, anular pago</button>
+                            </div>
+                          </div>
+                        )}
                       </li>
                     ))}
                   </ul>
                 </div>
               ) : null}
 
+              {accionError && <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{accionError}</div>}
+              {modalDoc.saldo_pendiente <= 0 ? (
+                <div className="flex justify-end pt-2">
+                  <button type="button" onClick={() => setModalDoc(null)}
+                    className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">Cerrar</button>
+                </div>
+              ) : (<>
               {pagoError && <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{pagoError}</div>}
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-600">Monto a pagar</label>
@@ -475,6 +584,7 @@ export default function PagosProveedoresPage() {
                   {pagoSaving ? "Guardando…" : "Registrar pago"}
                 </button>
               </div>
+              </>)}
             </form>
           </div>
         </div>
@@ -498,7 +608,7 @@ export default function PagosProveedoresPage() {
                 <div><b>{anularDoc.proveedor_nombre ?? "—"}</b></div>
                 <div>Total: <b>{fmtGs(anularDoc.total_documento)}</b></div>
                 <div className="mt-1 text-[11px] text-slate-500">
-                  Se revertirá el stock de cada producto. Si la compra tiene pagos registrados, eliminálos primero desde "Registrar pago" → lista de pagos.
+                  Se revertirá el stock de cada producto. Si la compra tiene pagos registrados, anulá primero los pagos desde "Registrar pago" → lista de pagos → "Anular pago".
                 </div>
               </div>
               {anularError && (
