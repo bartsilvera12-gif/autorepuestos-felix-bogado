@@ -170,13 +170,16 @@ export default function VentasPage() {
   const [clienteBusq, setClienteBusq] = useState("");
   const [facturarClienteId, setFacturarClienteId] = useState("");
 
-  async function irAFactura(v: Venta, clienteId?: string) {
+  async function irAFactura(v: Venta, clienteId?: string, consumidorFinal?: boolean) {
     setFacturarLoading(true); setFacturarError(null);
     try {
+      const body: Record<string, unknown> = {};
+      if (clienteId) body.cliente_id = clienteId;
+      if (consumidorFinal) body.consumidor_final = true;
       const r = await fetchWithSupabaseSession(`/api/ventas/${v.id}/factura`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(clienteId ? { cliente_id: clienteId } : {}),
+        body: JSON.stringify(body),
       });
       const j = await r.json().catch(() => ({}));
       if (r.ok && j?.success && j.data?.factura_id) {
@@ -714,23 +717,34 @@ export default function VentasPage() {
             {facturarError && (
               <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-md px-3 py-2">{facturarError}</p>
             )}
-            <div className="flex justify-end gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <button
                 type="button"
-                onClick={() => { if (!facturarLoading) { setFacturarTarget(null); setFacturarError(null); } }}
+                onClick={() => void irAFactura(facturarTarget, undefined, true)}
                 disabled={facturarLoading}
-                className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                className="rounded-lg border border-emerald-300 bg-white px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 disabled:opacity-50"
+                title="Factura rápida sin identificar al receptor (CONSUMIDOR FINAL)"
               >
-                Volver
+                Omitir — consumidor final
               </button>
-              <button
-                type="button"
-                onClick={() => void irAFactura(facturarTarget, facturarClienteId)}
-                disabled={facturarLoading || !facturarClienteId}
-                className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-              >
-                {facturarLoading ? "Preparando…" : "Continuar a la factura"}
-              </button>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => { if (!facturarLoading) { setFacturarTarget(null); setFacturarError(null); } }}
+                  disabled={facturarLoading}
+                  className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                >
+                  Volver
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void irAFactura(facturarTarget, facturarClienteId)}
+                  disabled={facturarLoading || !facturarClienteId}
+                  className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                >
+                  {facturarLoading ? "Preparando…" : "Continuar a la factura"}
+                </button>
+              </div>
             </div>
           </div>
         </div>

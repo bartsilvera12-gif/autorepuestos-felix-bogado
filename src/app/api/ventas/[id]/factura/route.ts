@@ -106,7 +106,45 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ id: st
     }
 
     const bodyCliente = typeof body.cliente_id === "string" ? body.cliente_id.trim() : "";
-    const clienteId = venta.cliente_id || bodyCliente;
+    const consumidorFinal = body.consumidor_final === true;
+
+    /**
+     * Resolución del cliente para la factura:
+     *   1) venta.cliente_id si está cargado.
+     *   2) body.cliente_id si el usuario lo seleccionó en el modal.
+     *   3) body.consumidor_final === true → resolver (o crear) el cliente genérico
+     *      "CONSUMIDOR FINAL" de la empresa. Soporta ventas rápidas de mostrador
+     *      donde el receptor no quiere/puede dejar sus datos. SIFEN acepta esto
+     *      para consumidor final no identificado (DNIT).
+     */
+    let clienteId = venta.cliente_id || bodyCliente;
+
+    if (!clienteId && consumidorFinal) {
+      const { data: generico } = await supabase
+        .from("clientes")
+        .select("id")
+        .eq("empresa_id", empresaId)
+        .eq("nombre", "CONSUMIDOR FINAL")
+        .limit(1)
+        .maybeSingle();
+      if (generico && typeof (generico as { id?: string }).id === "string") {
+        clienteId = (generico as { id: string }).id;
+      } else {
+        const { data: nuevo, error: errNuevo } = await supabase
+          .from("clientes")
+          .insert([{ empresa_id: empresaId, nombre: "CONSUMIDOR FINAL", tipo_cliente: "persona" }])
+          .select("id")
+          .single();
+        if (errNuevo || !nuevo) {
+          return NextResponse.json(
+            errorResponse(errNuevo?.message ?? "No se pudo crear el cliente genérico"),
+            { status: 400 }
+          );
+        }
+        clienteId = (nuevo as { id: string }).id;
+      }
+    }
+
     if (!clienteId) {
       return NextResponse.json(
         { ...errorResponse("Elegí el cliente al que se le emite la factura."), code: "CLIENTE_REQUERIDO" },
