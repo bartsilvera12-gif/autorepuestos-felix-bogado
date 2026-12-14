@@ -93,13 +93,14 @@ export function validateReceptorExplicitManual(
   if (trimStr(cliente.id) !== trimStr(facturaClienteId)) {
     return { ok: false, error: "El cliente cargado no coincide con cliente_id de la factura." };
   }
-  const nombre = nombreReceptor(cliente);
+  /**
+   * dNomRec obligatorio en SIFEN v150. Fallback a "SIN NOMBRE" cuando el
+   * cliente no tiene ningún nombre (venta rápida a consumidor final no
+   * identificado) — valor aceptado por la DNIT para este caso.
+   */
+  let nombre = nombreReceptor(cliente);
   if (!nombre) {
-    return {
-      ok: false,
-      error:
-        "Falta el nombre del receptor: complete en el cliente al menos uno de: empresa, nombre_contacto o nombre.",
-    };
+    nombre = "SIN NOMBRE";
   }
   let nat = trimStr(cliente.sifen_receptor_naturaleza) as SifenReceptorNaturalezaManual | "";
   /**

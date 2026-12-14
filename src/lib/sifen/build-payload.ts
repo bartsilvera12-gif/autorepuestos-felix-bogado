@@ -215,13 +215,16 @@ function validateReceptor(
   if (clienteUsaReceptorSifenManual(cliente)) {
     return validateReceptorExplicitManual(cliente, factura.cliente_id);
   }
-  const nombre = nombreReceptor(cliente);
+  /**
+   * dNomRec en SIFEN v150 es obligatorio. Cuando el cliente no tiene ningún
+   * nombre cargado (venta rápida a consumidor final sin identificar), la DNIT
+   * acepta el literal "SIN NOMBRE". No aplicamos este fallback cuando es
+   * contribuyente con RUC porque SET valida contra padrón y el nombre debe
+   * coincidir con el registrado.
+   */
+  let nombre = nombreReceptor(cliente);
   if (!nombre) {
-    return {
-      ok: false,
-      error:
-        "Falta el nombre del receptor: complete en el cliente al menos uno de: empresa, nombre_contacto o nombre.",
-    };
+    nombre = "SIN NOMBRE";
   }
   const extranjero = parseBoolCliente(cliente.sifen_receptor_extranjero);
   const ruc = trimStr(cliente.ruc) || null;
