@@ -19,6 +19,8 @@ type FacturaApiRow = {
   moneda: string;
   cliente_id: string;
   cliente_display?: string;
+  venta_id?: string | null;
+  anulado_at?: string | null;
 };
 
 type SifenResumen = {
@@ -47,6 +49,10 @@ function FacturaDetalleInner() {
   const [resumen, setResumen] = useState<SifenResumen | null>(null);
   const [loadingF, setLoadingF] = useState(true);
   const [loadingS, setLoadingS] = useState(true);
+  const [anularOpen, setAnularOpen] = useState(false);
+  const [anularMotivo, setAnularMotivo] = useState("");
+  const [anularLoading, setAnularLoading] = useState(false);
+  const [anularError, setAnularError] = useState<string | null>(null);
 
   const onResumenLoaded = useCallback((r: SifenResumen) => {
     setResumen(r);
@@ -211,8 +217,101 @@ function FacturaDetalleInner() {
           >
             Imprimir
           </button>
+          {/**
+           * Botón "Anular factura": solo visible si la venta aún no fue anulada y hay venta_id vinculado.
+           * No depende del estado SIFEN: si el DE fue aprobado por SET, el backend lo rechaza con el
+           * mensaje correspondiente y el usuario sabe que debe usar nota de crédito.
+           */}
+          {factura.venta_id && !factura.anulado_at && factura.estado !== "Anulado" && (
+            <button
+              type="button"
+              onClick={() => { setAnularOpen(true); setAnularMotivo(""); setAnularError(null); }}
+              className="text-xs font-semibold px-3 py-2 rounded-lg border border-red-200 bg-white text-red-600 hover:bg-red-50"
+              title="Anular la venta y esta factura (si corresponde)"
+            >
+              Anular factura
+            </button>
+          )}
         </div>
       </div>
+
+      {anularOpen && factura.venta_id && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onClick={() => { if (!anularLoading) { setAnularOpen(false); setAnularError(null); } }}
+        >
+          <div
+            className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div>
+              <h3 className="text-base font-semibold text-slate-900">Anular factura {factura.numero_factura}</h3>
+              <p className="mt-1 text-sm text-slate-600">
+                Total: <strong>{monedaLabel} {Math.round(factura.monto).toLocaleString("es-PY")}</strong>
+              </p>
+              <p className="mt-2 text-xs text-slate-500">
+                Anula la venta origen, reversa stock y caja, y marca la factura como anulada.
+                Si el DE SIFEN ya fue aprobado por SET, hay que emitir nota de crédito en vez de anular.
+              </p>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600 mb-1">Motivo *</label>
+              <textarea
+                value={anularMotivo}
+                onChange={(e) => setAnularMotivo(e.target.value)}
+                placeholder="Ej: error en el precio, cliente devolvió el ítem, etc."
+                rows={3}
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-red-500/30"
+              />
+              <p className="text-[11px] text-slate-400 mt-1">Mínimo 3 caracteres.</p>
+            </div>
+            {anularError && (
+              <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-md px-3 py-2">{anularError}</p>
+            )}
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => { if (!anularLoading) { setAnularOpen(false); setAnularError(null); } }}
+                disabled={anularLoading}
+                className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const motivo = anularMotivo.trim();
+                  if (motivo.length < 3) { setAnularError("El motivo es obligatorio (mínimo 3 caracteres)."); return; }
+                  setAnularLoading(true); setAnularError(null);
+                  try {
+                    const r = await fetchWithSupabaseSession(`/api/ventas/${factura.venta_id}/anular`, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ motivo }),
+                    });
+                    const j = await r.json().catch(() => ({}));
+                    if (!r.ok || !j?.success) {
+                      throw new Error(j?.error ?? `Error ${r.status}`);
+                    }
+                    setAnularOpen(false);
+                    setAnularMotivo("");
+                    await reloadFacturaComercial();
+                    window.location.href = "/ventas";
+                  } catch (e) {
+                    setAnularError(e instanceof Error ? e.message : "No se pudo anular la factura.");
+                  } finally {
+                    setAnularLoading(false);
+                  }
+                }}
+                disabled={anularLoading || anularMotivo.trim().length < 3}
+                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+              >
+                {anularLoading ? "Anulando…" : "Confirmar anulación"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="rounded-xl border border-slate-200 bg-white shadow-sm p-5 space-y-3">
         <h2 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Resumen comercial</h2>
