@@ -19,6 +19,12 @@ export type KudeBranding = {
   logoBytes?: Uint8Array | null;
   colorPrimario?: string | null;
   colorPrimarioFill?: string | null;
+  /**
+   * Nombre comercial a mostrar en el header del KuDE. NO toca el XML (que
+   * conserva la razón social fiscal para que SET valide contra RUC); solo
+   * la representación gráfica. Si es null/undefined se usa `dNomEmi` del XML.
+   */
+  nombreComercial?: string | null;
 };
 
 export type BuildKudePdfInput = {
@@ -308,11 +314,15 @@ export async function buildKudePdfBuffer(input: BuildKudePdfInput): Promise<Buff
    *   2) Logo Neura del bundle (`public/logo-neura.png`).
    * Si ambos fallan, header se renderiza sin logo (igual que hoy).
    */
+  /**
+   * Logo: solo se renderiza si la empresa configuró uno propio
+   * (`kude_logo_path`). Sin logo custom, el header va sin imagen — no
+   * mostramos el logo Neura, decisión tomada en acuerdo con el cliente
+   * para evitar marca de terceros en el documento tributario.
+   */
   const brandingLogo = branding?.logoBytes ?? null;
-  const fallbackLogo = readLogoBytes();
   const candidates: Uint8Array[] = [];
   if (brandingLogo && brandingLogo.length > 0) candidates.push(brandingLogo);
-  if (fallbackLogo) candidates.push(fallbackLogo);
 
   for (const bytes of candidates) {
     try {
@@ -333,7 +343,22 @@ export async function buildKudePdfBuffer(input: BuildKudePdfInput): Promise<Buff
   const leftMaxChars = Math.max(28, Math.floor((headerSplitX - leftTextX) / 4.2));
 
   const leftChunks: { lines: string[]; size: number; bold: boolean; col: RGB }[] = [
-    { lines: wrapByChars(parsed.emisor.dNomEmi, leftMaxChars), size: 9, bold: true, col: BLACK },
+    /**
+     * Nombre comercial del KuDE: si la empresa configuró `kude_nombre_comercial`
+     * se usa ese; sino se cae al `dNomEmi` del XML (razón social fiscal real).
+     * No toca el XML ni la firma; solo la representación gráfica.
+     */
+    {
+      lines: wrapByChars(
+        (branding?.nombreComercial && branding.nombreComercial.trim().length > 0
+          ? branding.nombreComercial.trim()
+          : parsed.emisor.dNomEmi),
+        leftMaxChars
+      ),
+      size: 9,
+      bold: true,
+      col: BLACK,
+    },
     { lines: wrapByChars(parsed.emisor.dDirEmi, leftMaxChars), size: 7.5, bold: false, col: BLACK },
     { lines: [`Tel.: ${NEURA_KUDE_TEL}`], size: 7.5, bold: false, col: BLACK },
     { lines: [`Email: ${NEURA_KUDE_EMAIL}`], size: 7.5, bold: false, col: BLACK },

@@ -78,11 +78,14 @@ export async function buildKudePdf58mmBuffer(input: BuildKudePdfInput): Promise<
   const bold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
   const qrImg = await pdfDoc.embedPng(new Uint8Array(qrPng));
 
+  /**
+   * Logo: solo si la empresa configuró uno propio. Sin logo custom, el ticket
+   * va sin imagen — eliminamos el fallback a logo Neura para no mostrar marca
+   * de terceros en el documento tributario.
+   */
   let logoImg: PDFImage | null = null;
   const logoCandidates: Uint8Array[] = [];
   if (branding?.logoBytes && branding.logoBytes.length > 0) logoCandidates.push(branding.logoBytes);
-  const fb = readDefaultLogo();
-  if (fb) logoCandidates.push(fb);
   for (const b of logoCandidates) {
     try {
       const isJpg = b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
@@ -141,7 +144,18 @@ export async function buildKudePdf58mmBuffer(input: BuildKudePdfInput): Promise<
       top += lh + 4;
     }
 
-    para(parsed.emisor.dNomEmi, 8, bold, "center");
+    /**
+     * Nombre comercial del KuDE: si la empresa configuró `kude_nombre_comercial`
+     * se usa ese; sino se cae al `dNomEmi` del XML (razón social fiscal real).
+     */
+    para(
+      (branding?.nombreComercial && branding.nombreComercial.trim().length > 0
+        ? branding.nombreComercial.trim()
+        : parsed.emisor.dNomEmi),
+      8,
+      bold,
+      "center"
+    );
     para(`RUC: ${ruc}`, 7, font, "center");
     if (parsed.emisor.dDirEmi) para(parsed.emisor.dDirEmi, 6.5, font, "center");
     if (parsed.emisor.dTelEmi) para(`Tel.: ${parsed.emisor.dTelEmi}`, 6.5, font, "center");

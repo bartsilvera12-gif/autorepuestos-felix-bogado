@@ -52,7 +52,9 @@ async function loadKudeBranding(
 ): Promise<KudeBranding | null> {
   const { data, error } = await supabase
     .from("empresa_sifen_config")
-    .select("kude_logo_path, kude_color_primario, kude_color_primario_fill")
+    .select(
+      "kude_logo_path, kude_color_primario, kude_color_primario_fill, kude_nombre_comercial"
+    )
     .eq("empresa_id", empresaId)
     .maybeSingle();
 
@@ -62,6 +64,7 @@ async function loadKudeBranding(
     kude_logo_path: string | null;
     kude_color_primario: string | null;
     kude_color_primario_fill: string | null;
+    kude_nombre_comercial: string | null;
   };
 
   const colorPrimario =
@@ -73,6 +76,10 @@ async function loadKudeBranding(
     String(row.kude_color_primario_fill).trim() === ""
       ? null
       : String(row.kude_color_primario_fill).trim();
+  const nombreComercial =
+    row.kude_nombre_comercial == null || String(row.kude_nombre_comercial).trim() === ""
+      ? null
+      : String(row.kude_nombre_comercial).trim();
 
   let logoBytes: Uint8Array | null = null;
   const logoPath =
@@ -84,7 +91,7 @@ async function loadKudeBranding(
     if (dl.ok) {
       logoBytes = new Uint8Array(dl.data);
     } else {
-      console.warn("[kude] logo download failed, falling back to default", {
+      console.warn("[kude] logo download failed; renderizando sin logo", {
         empresa_id: empresaId,
         path: logoPath,
         message: dl.message,
@@ -92,8 +99,8 @@ async function loadKudeBranding(
     }
   }
 
-  if (!logoBytes && !colorPrimario && !colorPrimarioFill) return null;
-  return { logoBytes, colorPrimario, colorPrimarioFill };
+  if (!logoBytes && !colorPrimario && !colorPrimarioFill && !nombreComercial) return null;
+  return { logoBytes, colorPrimario, colorPrimarioFill, nombreComercial };
 }
 
 /**
