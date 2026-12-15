@@ -17,6 +17,8 @@ type Objetivo = {
   porcentaje: number;
   vigente: boolean;
   finalizado: boolean;
+  finalizado_at: string | null;
+  finalizado_manual: boolean;
 };
 
 function fmtGs(v: number) {
@@ -111,6 +113,18 @@ export default function ObjetivosPage() {
     }
   }
 
+  async function finalizar(o: Objetivo) {
+    if (!window.confirm(`¿Finalizar el objetivo "${o.nombre}"? Se guarda el resultado actual y las compras posteriores no se le suman.`)) return;
+    const r = await fetchWithSupabaseSession("/api/objetivos-compras", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: o.id }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j?.success) { setError(j?.error ?? "No se pudo finalizar"); return; }
+    await cargar();
+  }
+
   async function eliminar(o: Objetivo) {
     if (!window.confirm(`¿Eliminar el objetivo "${o.nombre}"?`)) return;
     const r = await fetchWithSupabaseSession(`/api/objetivos-compras?id=${encodeURIComponent(o.id)}`, { method: "DELETE" });
@@ -166,9 +180,13 @@ export default function ObjetivosPage() {
                   <p className="text-xs text-slate-500">
                     {fmtFecha(o.fecha_desde)} al {fmtFecha(o.fecha_hasta)}
                     {o.vigente ? " · En curso" : o.finalizado ? " · Finalizado" : " · Próximo"}
+                    {o.finalizado_at ? ` el ${new Date(o.finalizado_at).toLocaleString("es-PY", { timeZone: "America/Asuncion" })}` : ""}
                   </p>
                 </div>
                 <div className="flex gap-2">
+                  {!o.finalizado_at && (
+                    <button onClick={() => void finalizar(o)} className="rounded-md border border-amber-200 px-3 py-1 text-sm text-amber-700 hover:bg-amber-50">Finalizar objetivo</button>
+                  )}
                   <button onClick={() => abrirEditar(o)} className="rounded-md border border-slate-200 px-3 py-1 text-sm hover:bg-slate-50">Modificar</button>
                   <button onClick={() => void eliminar(o)} className="rounded-md border border-rose-200 px-3 py-1 text-sm text-rose-700 hover:bg-rose-50">Eliminar</button>
                 </div>
