@@ -59,6 +59,8 @@ export function registrarMovimiento(payload: {
   monto: number;
   medio_pago: MedioPagoCaja;
   observacion: string | null;
+  categoria?: "otros_ingresos";
+  fecha?: string;
 }) {
   return postJson<{ movimiento: unknown }>("/api/caja/movimiento", payload);
 }

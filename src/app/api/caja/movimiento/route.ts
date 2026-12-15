@@ -41,6 +41,13 @@ export async function POST(request: NextRequest) {
     const observacion =
       o.observacion == null || o.observacion === "" ? null : String(o.observacion).slice(0, 2000);
 
+    const categoria = tipo === "ingreso" && o.categoria === "otros_ingresos" ? "otros_ingresos" : null;
+    const fecha =
+      categoria && typeof o.fecha === "string" && /^\d{4}-\d{2}-\d{2}$/.test(o.fecha) ? o.fecha : null;
+    if (categoria && monto < 0) {
+      return NextResponse.json(errorResponse("Monto inválido."), { status: 400 });
+    }
+
     const schema = await fetchDataSchemaForEmpresaId(auth.empresa_id);
 
     let cajaId = o.caja_id == null || o.caja_id === "" ? null : String(o.caja_id);
@@ -65,6 +72,8 @@ export async function POST(request: NextRequest) {
       medioPago,
       observacion,
       usuarioId: auth.usuarioCatalogId ?? null,
+      categoria,
+      fecha,
     });
     return NextResponse.json(successResponse({ movimiento }));
   } catch (err) {

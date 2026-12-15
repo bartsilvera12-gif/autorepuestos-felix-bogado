@@ -97,6 +97,7 @@ export default function EstadoCuentaReportePage() {
             <StatCard compact label="Ingresos por ventas" value={formatGs(data.ingresosVentas)} accent />
             <StatCard compact label="Compras" value={formatGs(data.compras)} />
             <StatCard compact label="Gastos" value={formatGs(data.gastos)} />
+            <StatCard compact label="Otros ingresos" value={formatGs(data.otrosIngresos)} hint="Ingresos de caja que no son ventas" />
             <StatCard
               compact
               label="Resultado"

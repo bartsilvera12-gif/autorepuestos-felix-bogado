@@ -22,6 +22,7 @@ export async function GET(request: NextRequest) {
       { concepto: "Ingresos por ventas", valor: r.ingresosVentas },
       { concepto: "Compras", valor: r.compras },
       { concepto: "Gastos", valor: r.gastos },
+      { concepto: "Otros ingresos", valor: r.otrosIngresos },
       { concepto: "Resultado (ventas - compras - gastos)", valor: r.resultado },
       { concepto: "Por cobrar (ventas a crédito)", valor: r.porCobrar },
       { concepto: "Por pagar (compras a crédito)", valor: r.porPagar },

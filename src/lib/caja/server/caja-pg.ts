@@ -288,6 +288,10 @@ export async function registrarMovimientoPg(params: {
   medioPago: MedioPagoCaja;
   observacion: string | null;
   usuarioId: string | null;
+  /** "otros_ingresos" = ingreso que no es venta (aporte, etc.). */
+  categoria?: string | null;
+  /** YYYY-MM-DD; si falta, se usa la fecha de hoy al leerlo. */
+  fecha?: string | null;
 }): Promise<CajaMovimiento> {
   const sb = createServiceRoleClientWithDbSchema(params.schema);
 
@@ -314,6 +318,8 @@ export async function registrarMovimientoPg(params: {
       medio_pago: params.medioPago,
       usuario_id: params.usuarioId,
       observacion: params.observacion,
+      ...(params.categoria ? { categoria: params.categoria } : {}),
+      ...(params.fecha ? { fecha: params.fecha } : {}),
     })
     .select("id, caja_id, tipo, concepto, monto, medio_pago, usuario_id, observacion, created_at")
     .single();

@@ -29,7 +29,7 @@ function formatFechaHora(iso: string) {
 const inputClass =
   "w-full border border-slate-200 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-[#0EA5E9] bg-white text-sm";
 
-type ModalKind = null | "abrir" | "cerrar" | "mov";
+type ModalKind = null | "abrir" | "cerrar" | "mov" | "ingreso";
 
 export default function CajaControlPanel({
   onStateChange,
@@ -82,6 +82,13 @@ export default function CajaControlPanel({
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setModal("ingreso")}
+                className="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-emerald-700"
+              >
+                Registrar ingreso
+              </button>
               <button
                 type="button"
                 onClick={() => setModal("mov")}
@@ -217,6 +224,9 @@ export default function CajaControlPanel({
           onClose={() => setModal(null)}
           onDone={() => { setModal(null); void refresh(); }}
         />
+      )}
+      {modal === "ingreso" && caja && (
+        <IngresoModal onClose={() => setModal(null)} onDone={() => { setModal(null); void refresh(); }} />
       )}
       {modal === "mov" && caja && (
         <MovimientoModal onClose={() => setModal(null)} onDone={() => { setModal(null); void refresh(); }} />
@@ -456,6 +466,54 @@ const MEDIOS: { v: MedioPagoCaja; label: string }[] = [
   { v: "transferencia", label: "Transferencia" },
   { v: "otro", label: "Otro" },
 ];
+
+function IngresoModal({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+  const [concepto, setConcepto] = useState("");
+  const [monto, setMonto] = useState("");
+  const [fecha, setFecha] = useState(() => new Date().toLocaleDateString("en-CA", { timeZone: "America/Asuncion" }));
+  const [obs, setObs] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  async function submit() {
+    setError(null);
+    if (concepto.trim() === "") { setError("El concepto es obligatorio."); return; }
+    if (!(parseFloat(monto) > 0)) { setError("El monto debe ser mayor a 0."); return; }
+    if (!fecha) { setError("La fecha es obligatoria."); return; }
+    setSaving(true);
+    const r = await registrarMovimiento({
+      tipo: "ingreso", concepto: concepto.trim(), monto: parseFloat(monto) || 0, medio_pago: "efectivo",
+      observacion: obs.trim() || null, categoria: "otros_ingresos", fecha,
+    });
+    setSaving(false);
+    if (!r.success) { setError(r.error); return; }
+    onDone();
+  }
+
+  return (
+    <ModalShell title="Registrar ingreso" onClose={onClose}>
+      <p className="text-xs text-slate-500">Ingreso de dinero que no es una venta (ej. aporte del propietario). No genera factura.</p>
+      <label className="mb-1.5 mt-3 block text-sm font-medium text-slate-700">Concepto</label>
+      <input type="text" value={concepto} onChange={(e) => setConcepto(e.target.value)} className={inputClass} placeholder="Ej: aporte del propietario" />
+
+      <label className="mb-1.5 mt-3 block text-sm font-medium text-slate-700">Monto (Gs.)</label>
+      <MontoInput value={monto} onChange={(n) => setMonto(String(n))} placeholder="Ej: 5.000.000" className={inputClass} decimals={false} />
+
+      <label className="mb-1.5 mt-3 block text-sm font-medium text-slate-700">Fecha</label>
+      <input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} className={inputClass} />
+
+      <label className="mb-1.5 mt-3 block text-sm font-medium text-slate-700">Observación (opcional)</label>
+      <textarea value={obs} onChange={(e) => setObs(e.target.value)} rows={2} className={inputClass} />
+      <ErrorBanner msg={error} />
+      <div className="mt-4 flex justify-end gap-2">
+        <button type="button" onClick={onClose} className="rounded-lg border border-slate-200 px-4 py-2 text-sm hover:bg-slate-50">Cancelar</button>
+        <button type="button" onClick={submit} disabled={saving} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50">
+          {saving ? "Guardando…" : "Guardar ingreso"}
+        </button>
+      </div>
+    </ModalShell>
+  );
+}
 
 function MovimientoModal({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const [tipo, setTipo] = useState<TipoMovimientoCaja>("ingreso");

@@ -65,6 +65,7 @@ export async function getEstadoCuenta(
   const tVentas = quoteSchemaTable(schema, "ventas");
   const tCompras = quoteSchemaTable(schema, "compras");
   const tGastos = quoteSchemaTable(schema, "gastos");
+  const tCajaMov = quoteSchemaTable(schema, "caja_movimientos");
   const p = pool();
   const gDesde = b.desde ?? b.mesInicio;
   const gHasta =
@@ -123,12 +124,26 @@ export async function getEstadoCuenta(
                COALESCE(descripcion,''), 0::float8, monto::float8
           FROM ${tGastos}
          WHERE empresa_id=$1::uuid AND fecha>=$4::date AND fecha < ($5::date + interval '1 day')
+        UNION ALL
+        SELECT COALESCE(fecha::timestamptz, created_at), 'Otros ingresos'::text, ''::text,
+               concepto || COALESCE(' — ' || NULLIF(observacion,''), ''), monto::float8, 0::float8
+          FROM ${tCajaMov}
+         WHERE empresa_id=$1::uuid AND categoria='otros_ingresos' AND tipo='ingreso'
+           AND COALESCE(fecha, (created_at AT TIME ZONE 'America/Asuncion')::date) >= $4::date
+           AND COALESCE(fecha, (created_at AT TIME ZONE 'America/Asuncion')::date) < ($5::date + interval '1 day')
       ) m ORDER BY fecha ASC`,
     [empresaId, b.start, b.end, gDesde, gHasta]
   );
+  const otrosQ = p.query<{ total: number }>(
+    `SELECT COALESCE(SUM(monto),0)::float8 AS total FROM ${tCajaMov}
+      WHERE empresa_id=$1::uuid AND categoria='otros_ingresos' AND tipo='ingreso'
+        AND COALESCE(fecha, (created_at AT TIME ZONE 'America/Asuncion')::date) >= $2::date
+        AND COALESCE(fecha, (created_at AT TIME ZONE 'America/Asuncion')::date) < ($3::date + interval '1 day')`,
+    [empresaId, gDesde, gHasta]
+  );
 
-  const [ventas, compras, gastos, porCobrar, porPagar, movs] = await Promise.all([
-    ventasQ, comprasQ, gastosQ, porCobrarQ, porPagarQ, movsQ,
+  const [ventas, compras, gastos, porCobrar, porPagar, movs, otros] = await Promise.all([
+    ventasQ, comprasQ, gastosQ, porCobrarQ, porPagarQ, movsQ, otrosQ,
   ]);
 
   const ingresosVentas = num(ventas.rows[0]?.total);
@@ -140,6 +155,7 @@ export async function getEstadoCuenta(
     ingresosVentas,
     compras: comprasTotal,
     gastos: gastosTotal,
+    otrosIngresos: num(otros.rows[0]?.total),
     resultado: ingresosVentas - comprasTotal - gastosTotal,
     porCobrar: num(porCobrar.rows[0]?.total),
     porPagar: num(porPagar.rows[0]?.total),
