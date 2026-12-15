@@ -142,8 +142,46 @@ export async function getEstadoCuenta(
     [empresaId, gDesde, gHasta]
   );
 
-  const [ventas, compras, gastos, porCobrar, porPagar, movs, otros] = await Promise.all([
-    ventasQ, comprasQ, gastosQ, porCobrarQ, porPagarQ, movsQ, otrosQ,
+  // Préstamos recibidos (deuda): no son ingresos por ventas ni tocan caja.
+  // Saldo = deuda total vigente (todas las fechas); pagos y préstamos del período como movimientos informativos.
+  const tPrest = quoteSchemaTable(schema, "prestamos");
+  const tPrestPagos = quoteSchemaTable(schema, "prestamo_pagos");
+  const prestSaldoQ = p.query<{ total: number }>(
+    `SELECT COALESCE(SUM(pr.monto - COALESCE(pg.cap,0)),0)::float8 AS total
+       FROM ${tPrest} pr
+       LEFT JOIN (SELECT prestamo_id, SUM(monto_capital) AS cap FROM ${tPrestPagos} GROUP BY prestamo_id) pg
+         ON pg.prestamo_id = pr.id
+      WHERE pr.empresa_id=$1::uuid`,
+    [empresaId]
+  );
+  const prestPagosQ = p.query<{ total: number }>(
+    `SELECT COALESCE(SUM(monto_capital + monto_interes),0)::float8 AS total FROM ${tPrestPagos}
+      WHERE empresa_id=$1::uuid AND fecha>=$2::date AND fecha < ($3::date + interval '1 day')`,
+    [empresaId, gDesde, gHasta]
+  );
+  const prestMovsQ = p.query<MovimientoEstadoCuenta>(
+    `SELECT fecha, tipo, referencia, descripcion, entrada, salida FROM (
+        SELECT pr.fecha::timestamptz AS fecha, 'Préstamo recibido'::text AS tipo, pr.prestamista AS referencia,
+               ('Deuda registrada por Gs. ' || to_char(pr.monto,'FM999G999G999G990') || ' (no es ingreso ni entra a caja)')::text AS descripcion,
+               0::float8 AS entrada, 0::float8 AS salida
+          FROM ${tPrest} pr
+         WHERE pr.empresa_id=$1::uuid AND pr.fecha>=$2::date AND pr.fecha < ($3::date + interval '1 day')
+        UNION ALL
+        SELECT pg.fecha::timestamptz, 'Pago de préstamo (capital)'::text, pr.prestamista,
+               COALESCE(pg.observaciones,'')::text, 0::float8, pg.monto_capital::float8
+          FROM ${tPrestPagos} pg JOIN ${tPrest} pr ON pr.id = pg.prestamo_id
+         WHERE pg.empresa_id=$1::uuid AND pg.monto_capital > 0 AND pg.fecha>=$2::date AND pg.fecha < ($3::date + interval '1 day')
+        UNION ALL
+        SELECT pg.fecha::timestamptz, 'Pago de préstamo (interés)'::text, pr.prestamista,
+               COALESCE(pg.observaciones,'')::text, 0::float8, pg.monto_interes::float8
+          FROM ${tPrestPagos} pg JOIN ${tPrest} pr ON pr.id = pg.prestamo_id
+         WHERE pg.empresa_id=$1::uuid AND pg.monto_interes > 0 AND pg.fecha>=$2::date AND pg.fecha < ($3::date + interval '1 day')
+      ) m`,
+    [empresaId, gDesde, gHasta]
+  );
+
+  const [ventas, compras, gastos, porCobrar, porPagar, movs, otros, prestSaldo, prestPagos, prestMovs] = await Promise.all([
+    ventasQ, comprasQ, gastosQ, porCobrarQ, porPagarQ, movsQ, otrosQ, prestSaldoQ, prestPagosQ, prestMovsQ,
   ]);
 
   const ingresosVentas = num(ventas.rows[0]?.total);
@@ -159,7 +197,11 @@ export async function getEstadoCuenta(
     resultado: ingresosVentas - comprasTotal - gastosTotal,
     porCobrar: num(porCobrar.rows[0]?.total),
     porPagar: num(porPagar.rows[0]?.total),
-    movimientos: movs.rows.map((m) => ({
+    deudaPrestamos: num(prestSaldo.rows[0]?.total),
+    pagosPrestamos: num(prestPagos.rows[0]?.total),
+    movimientos: [...movs.rows, ...prestMovs.rows]
+      .sort((a, b) => new Date(a.fecha).getTime() - new Date(b.fecha).getTime())
+      .map((m) => ({
       fecha: m.fecha,
       tipo: m.tipo,
       referencia: m.referencia,

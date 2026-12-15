@@ -100,6 +100,7 @@ export const ALLOWED_MENU_KEYS = new Set<string>([
   // para registrar lo que se le paga a los proveedores (CxP).
   "pagos_proveedores",
   "gastos",
+  "prestamos",
   "objetivos",
   "reportes",
   "configuracion",
@@ -172,6 +173,7 @@ const MENU_STRUCTURE: MenuItem[] = [
     ],
   },
   { key: "gastos", slug: "gastos", label: "Gastos", href: "/gastos", icon: Receipt },
+  { key: "prestamos", slug: "pagos_proveedores", label: "Préstamos", href: "/prestamos", icon: Banknote },
   { key: "objetivos", slug: "pagos_proveedores", label: "Objetivos", href: "/objetivos", icon: BarChart3 },
   { key: "reportes", slug: "reportes", label: "Reportes", href: "/reportes", icon: BarChart3 },
   // Pagos oculto en instancia En lo de Mari (no usa este módulo).
@@ -226,7 +228,7 @@ const MENU_STRUCTURE: MenuItem[] = [
 const MENU_FAMILIES: { id: string; titulo: string; keys: string[] }[] = [
   { id: "inicio", titulo: "Inicio", keys: ["dashboard"] },
   { id: "comercial", titulo: "Comercial", keys: ["clientes", "crm", "gestion-clientes", "ventas", "facturas_emitidas", "presupuestos", "comisiones", "planes"] },
-  { id: "finanzas", titulo: "Finanzas", keys: ["pagos", "pagos_proveedores", "gastos", "objetivos", "notas_credito", "reportes"] },
+  { id: "finanzas", titulo: "Finanzas", keys: ["pagos", "pagos_proveedores", "gastos", "prestamos", "objetivos", "notas_credito", "reportes"] },
   { id: "operaciones", titulo: "Operaciones", keys: ["inventario", "compras", "recetas", "proyectos"] },
   { id: "omnicanal", titulo: "Omnicanal", keys: ["conversaciones", "conversaciones-finalizadas", "historial-omnicanal", "monitoreo", "campanas"] },
   { id: "marketing", titulo: "Marketing y Automatización", keys: ["marketing", "marketing_ops", "sorteos"] },

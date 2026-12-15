@@ -23,6 +23,10 @@ export interface EstadoCuentaReporte {
   porCobrar: number;
   /** Compras a crédito del período (sin aplicación de pagos parciales). */
   porPagar: number;
+  /** Saldo pendiente de préstamos recibidos (deuda vigente). No es ingreso ni entra en `resultado`. */
+  deudaPrestamos: number;
+  /** Pagos de préstamos (capital + interés) hechos en el período. */
+  pagosPrestamos: number;
   movimientos: MovimientoEstadoCuenta[];
 }
 

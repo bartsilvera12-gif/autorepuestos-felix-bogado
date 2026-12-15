@@ -106,6 +106,8 @@ export default function EstadoCuentaReportePage() {
             />
             <StatCard compact label="Por cobrar" value={formatGs(data.porCobrar)} hint="Ventas a crédito del período" />
             <StatCard compact label="Por pagar" value={formatGs(data.porPagar)} hint="Compras a crédito del período" />
+            <StatCard compact label="Deuda por préstamos" value={formatGs(data.deudaPrestamos ?? 0)} hint="Saldo pendiente total (no es ingreso)" />
+            <StatCard compact label="Pagos de préstamos" value={formatGs(data.pagosPrestamos ?? 0)} hint="Capital + intereses pagados en el período" />
           </div>
 
           <p className="text-xs text-slate-400 -mt-4">
