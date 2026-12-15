@@ -19,6 +19,8 @@ export interface EstadoCuentaReporte {
   /** Ingresos de caja que no son ventas (aportes, etc.). No entran en `resultado`. */
   otrosIngresos: number;
   resultado: number; // ventas - compras - gastos
+  /** Resultado + otros ingresos − pagos de préstamos (capital + interés). */
+  balanceFinanciero: number;
   /** Ventas a crédito del período (sin aplicación de pagos parciales). */
   porCobrar: number;
   /** Compras a crédito del período (sin aplicación de pagos parciales). */

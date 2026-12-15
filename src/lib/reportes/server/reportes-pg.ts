@@ -195,6 +195,9 @@ export async function getEstadoCuenta(
     gastos: gastosTotal,
     otrosIngresos: num(otros.rows[0]?.total),
     resultado: ingresosVentas - comprasTotal - gastosTotal,
+    // Los pagos de préstamos no están en gastos ni en caja_movimientos: no se duplican.
+    balanceFinanciero:
+      ingresosVentas - comprasTotal - gastosTotal + num(otros.rows[0]?.total) - num(prestPagos.rows[0]?.total),
     porCobrar: num(porCobrar.rows[0]?.total),
     porPagar: num(porPagar.rows[0]?.total),
     deudaPrestamos: num(prestSaldo.rows[0]?.total),

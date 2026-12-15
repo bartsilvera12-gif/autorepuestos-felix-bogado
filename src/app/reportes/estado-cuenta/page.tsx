@@ -104,6 +104,12 @@ export default function EstadoCuentaReportePage() {
               value={formatGs(data.resultado)}
               hint="Ventas − Compras − Gastos"
             />
+            <StatCard
+              compact
+              label="Balance financiero"
+              value={formatGs(data.balanceFinanciero ?? data.resultado)}
+              hint="Resultado + Otros ingresos − Pagos de préstamos"
+            />
             <StatCard compact label="Por cobrar" value={formatGs(data.porCobrar)} hint="Ventas a crédito del período" />
             <StatCard compact label="Por pagar" value={formatGs(data.porPagar)} hint="Compras a crédito del período" />
             <StatCard compact label="Deuda por préstamos" value={formatGs(data.deudaPrestamos ?? 0)} hint="Saldo pendiente total (no es ingreso)" />
