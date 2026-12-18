@@ -31,6 +31,7 @@ interface CompraRow {
   fecha: string;
   total: string | number | null;
   nro_timbrado?: string | null;
+  tipo_pago?: string | null;
 }
 
 interface PagoRow {
@@ -55,7 +56,7 @@ export async function GET(request: NextRequest) {
     for (let offset = 0; offset < MAX_ROWS; offset += CHUNK) {
       const r = await supabase
         .from("compras")
-        .select("numero_control, proveedor_id, proveedor_nombre, fecha, total, estado, nro_timbrado")
+        .select("numero_control, proveedor_id, proveedor_nombre, fecha, total, estado, nro_timbrado, tipo_pago")
         .eq("empresa_id", empresaId)
         .neq("estado", "anulada")
         .not("numero_control", "is", null)
@@ -96,9 +97,15 @@ export async function GET(request: NextRequest) {
       items_count: number;
     };
     const docsMap = new Map<string, Doc>();
+    // Las compras al contado se pagan al momento: no son deuda con el proveedor.
+    const docsContado = new Set<string>();
+    for (const c of compras) {
+      if (c.numero_control && c.tipo_pago === "contado") docsContado.add(c.numero_control);
+    }
     for (const c of compras) {
       const nc = c.numero_control;
       if (!nc) continue;
+      if (docsContado.has(nc)) continue;
       const existing = docsMap.get(nc);
       if (existing) {
         existing.total_documento += Number(c.total ?? 0);
